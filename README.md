@@ -1,6 +1,7 @@
-# NERO Manipulation
+# GraspByCode
 
-A tabletop grasping policy for the AgileX NERO 7-DoF arm, a 70 mm parallel gripper and a wrist-mounted RealSense D435i.
+GraspByCode turns RGB-D observations into tabletop grasps using explicit Python rules and an online pose scorer.
+It was developed on an AgileX NERO 7-DoF arm with a 70 mm parallel gripper and a wrist-mounted RealSense D435i.
 This release preserves the last available revision before the [November 25, 2026 tabletop demo post](https://x.com/YusenTheBot/status/2125513194894750028).
 The exact deployed revision and learned state were not recorded with the video.
 
@@ -50,7 +51,8 @@ These are regression checks, not a blind benchmark of real-world grasp success.
 | What happens after a miss? | [Execution](pipeline/executor.py) and [visual verification](pipeline/interactive.py) |
 | How does the simulator represent contact? | [Tabletop harness](tests/sim_tabletop_harness.py) |
 
-The 16 files under `pipeline/` preserve the historical implementation.
+The 16 Python files under `pipeline/` preserve the historical implementation (9,688 lines, 445,303 bytes).
+The grasp generator and 3D primitive extractor account for 1,571 of those lines (75,591 bytes), including comments and blank lines.
 The surrounding distribution adds offline examples, isolates local calibration, trims unrelated research utilities and requires an explicit execution mode in the live CLI.
 The hardware console controls real equipment.
 Read the [hardware notes](docs/hardware.md) before using any live entry point.
