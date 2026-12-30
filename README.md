@@ -1,16 +1,12 @@
 # GraspByCode
 
-GraspByCode turns RGB-D observations into tabletop grasps using explicit Python rules and an online pose scorer.
-It was developed on an AgileX NERO 7-DoF arm with a 70 mm parallel gripper and a wrist-mounted RealSense D435i.
-This release preserves the last available revision before the [November 25, 2026 tabletop demo post](https://x.com/YusenTheBot/status/2125513194894750028).
-The exact deployed revision and learned state were not recorded with the video.
+GraspByCode uses Python rules to turn RGB-D images from a wrist camera into tabletop grasps for the AgileX NERO arm.
+The planner checks reachability and collisions, then LinUCB ranks the feasible poses.
+After each pick, the robot uses the outcome, slip and grip torque to update the ranking model.
 
-The policy builds grasps from point clouds, rejects infeasible motions and uses feedback to rank the remaining poses.
-A hollow cap can be pinched at the rim, a card across its narrow axis and a crumpled pouch at a raised fold.
-The grasp generator uses explicit geometry and label rules.
-The optional perception stack uses learned models, including SAM 3.
+[Watch the real robot](https://x.com/YusenTheBot/status/2125513194894750028) · [Try it offline](#try-one-pick-offline) · [How it learns](docs/heuristic-learning.md)
 
-[How the policy learns](docs/heuristic-learning.md) · [Hardware and evaluation limits](docs/hardware.md) · [Model credits](THIRD_PARTY.md)
+[![GraspByCode pipeline showing RGB-D perception, grasp generation, pose ranking, execution and online feedback](docs/figures/graspbycode-flow.png)](docs/figures/graspbycode-flow.svg)
 
 ## Try one pick offline
 
@@ -51,6 +47,8 @@ These are regression checks, not a blind benchmark of real-world grasp success.
 | What happens after a miss? | [Execution](pipeline/executor.py) and [visual verification](pipeline/interactive.py) |
 | How does the simulator represent contact? | [Tabletop harness](tests/sim_tabletop_harness.py) |
 
+This snapshot preserves the last available revision before the November 25, 2026 demo post.
+The exact revision and learned state used in the video are unknown.
 The 16 Python files under `pipeline/` preserve the historical implementation (9,688 lines, 445,303 bytes).
 The grasp generator and 3D primitive extractor account for 1,571 of those lines (75,591 bytes), including comments and blank lines.
 The surrounding distribution adds offline examples, isolates local calibration, trims unrelated research utilities and requires an explicit execution mode in the live CLI.
