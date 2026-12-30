@@ -6,7 +6,7 @@ After each pick, the robot uses the outcome, slip and grip torque to update the 
 
 [Watch the real robot](https://x.com/YusenTheBot/status/2125513194894750028) · [Try it offline](#try-one-pick-offline) · [How it learns](docs/heuristic-learning.md)
 
-[![GraspByCode pipeline showing RGB-D perception, grasp generation, pose ranking, execution and online feedback](docs/figures/graspbycode-flow.png)](docs/figures/graspbycode-flow.svg)
+[![GraspByCode uses Heuristic Learning to refine grasp rules between trials and LinUCB to update pose scores after each pick](docs/figures/graspbycode-flow.png)](docs/figures/graspbycode-flow.svg)
 
 ## Try one pick offline
 
