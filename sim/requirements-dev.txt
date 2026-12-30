@@ -1,0 +1,3 @@
+-r requirements.txt
+python-minifier==3.4.0
+pytest==9.2.0

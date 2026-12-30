@@ -1,7 +1,46 @@
-# Hardware and evaluation limits
+# Hardware mode
 
-## Offline path
+[Both modes](../README.md) · [Real robot video](https://x.com/YusenTheBot/status/2125513194894750028) · [Simulation mode](../sim/README.md)
 
+The original NERO code stays at its existing paths so older scripts and local calibration files still work.
+It uses wrist RGB-D observations, geometric grasp proposals, kinematic checks and a LinUCB ranker.
+A pick updates the ranking model using the outcome, slip and grip torque.
+The compact simulation policy is separate and has no hardware entry point.
+
+## Start offline
+
+From the repository root with Python 3.12, run the following in a POSIX shell.
+
+```sh
+uv venv --python 3.12 .venv-arm
+uv pip install --python .venv-arm/bin/python -r requirements.txt
+.venv-arm/bin/python -m scripts.offline_demo
+.venv-arm/bin/python -m pytest -q tests
+```
+
+The example builds an 800-point synthetic card, finds feasible grasps, injects one failed pick and reloads the score from a temporary directory.
+It leaves your working policy state untouched.
+The scores rank choices and can exceed one.
+The tests cover inverse kinematics, contour tracking, cross-embodiment checks and 13 MuJoCo scenarios.
+On macOS the rendering tests use GLFW and need a graphical session.
+On Linux they default to EGL.
+
+| Question | Starting point |
+| --- | --- |
+| How is the table separated from objects? | [RGB-D perception](../pipeline/perception.py) |
+| Where should the fingers close? | [3D primitives](../pipeline/geom_primitives.py) and [grasp rules](../pipeline/grasp_strategies.py) |
+| Which poses are feasible and preferred? | [Planning](../pipeline/planner.py) and [online scoring](../pipeline/grasp_learner.py) |
+| What happens after a miss? | [Execution](../pipeline/executor.py) and [visual verification](../pipeline/interactive.py) |
+| What connects to the arm? | [Device interface](../nero_hw.py), [console](../ui_server.py) and [pipeline CLI](../scripts/run_pipeline.py) |
+
+This snapshot preserves the last available revision before the November 25, 2026 demo post.
+The exact revision and learned state used in that video are unknown.
+The 16 Python files in `pipeline/` total 9,688 lines and 445,303 bytes.
+The grasp generator and 3D primitive extractor account for 1,571 lines and 75,591 bytes including comments and blank lines.
+
+## Offline evaluation limits
+
+The [hardware regression harness](../tests/sim_tabletop_harness.py) and the independent [contact simulation](../sim/README.md) serve different purposes.
 The test fixture uses a synthetic wrist camera with translation (-70, 0, 30) mm and XYZ Euler angles (-20, 0, -90) degrees.
 It contains no calibration from the original installation.
 The offline suite disables HTTP calls through the Python URL client and uses local model geometry.

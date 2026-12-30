@@ -3,6 +3,28 @@
 The [Heuristic Learning definition](https://trinkle23897.github.io/beating-neural-nets/) treats a policy edit in response to feedback as the learning step.
 This distinction matters when the deployed program also updates numeric parameters.
 
+## From hardware rules to a compact simulation policy
+
+The original hardware pipeline grew from 67,877 to 445,303 bytes of Python during development.
+The difference was 377,426 bytes, or 8,008 additional lines including comments and whitespace.
+The earlier baseline was measured locally and is outside this repository.
+
+For the simulation experiment I optimized for what happened to the object.
+I changed the rules after failed trials, reran the scenarios and counted first-try placements and final retention.
+I let the policy choose different grasps and paths from the hardware implementation.
+
+For example, long objects could catch on a pile during release.
+An early rule changed the release after four deliveries, even when the bin was nearly empty.
+The current policy [counts cells with high depth returns inside the bin](../sim/readable.py#L652).
+It waits for [evidence from at least two scans](../sim/readable.py#L485) before adjusting the release of a long or tilted object.
+The policy also [checks for displacement](../sim/readable.py#L307) before it closes on a target.
+Run the [impact scene](../sim/README.md#change-the-scene) to see an incoming nut knock a target away.
+
+After the rule changes, [source minification](../sim/build.py) reduced the complete simulation policy from 27,749 to 14,098 bytes.
+The two size figures often quoted as 377 KB and 14 KB measure historical hardware code growth and a new simulation program, respectively.
+The simulation program has no hardware drivers or online LinUCB state.
+The two versions have different inputs and no claim of behavioral equivalence.
+
 ## A policy edit that changes a decision
 
 A very thin card can be labelled “paper”.

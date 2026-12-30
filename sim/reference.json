@@ -1,0 +1,20 @@
+{
+  "scenario": "live",
+  "seed": 12,
+  "mujoco": "4.2.0",
+  "source_bytes": 14098,
+  "source_sha256": "4bdbc9e1ce235ea569d1a0a88a63c5fd796094741d9a9e261bcc1717832b210f",
+  "seconds": 78.64,
+  "total": 8,
+  "first": 8,
+  "inside": 8,
+  "closures": 8,
+  "replans": 0,
+  "sweeps": 0,
+  "all_samples": 22368,
+  "two_pad_samples": 22368,
+  "states_sha256": "089006c4f3dd977e9db7b4ca42ea8ffa62f340e5ba98b56393e95d58aee1cebc",
+  "video_sha256": "9ee9062dbe4a623b645975a3268ab181072bb08cd2bef8bf4aaa638111803214",
+  "frames": 1966,
+  "fps": 25
+}
