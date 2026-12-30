@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "params": {
+    "left_finger_u_max_norm": 0.322,
+    "right_finger_u_min_norm": 0.742,
+    "finger_overlap_reject_frac": 0.28,
+    "sam_subpart_contain_frac": 0.48,
+    "sam_box_pad_xy_m": 0.006,
+    "geo_box_pad_xy_m": 0.042,
+    "geo_sam_dedup_xy_m": 0.026,
+    "geo_ctr_dedup_m": 0.058,
+    "flat_rgb_contrast_min": 22.0,
+    "geo_finger_halo_contrast_min": 26.0,
+    "box_wall_bridge_m": 0.040
+  },
+  "bounds": {
+    "left_finger_u_max_norm": [0.295, 0.355],
+    "right_finger_u_min_norm": [0.700, 0.775],
+    "finger_overlap_reject_frac": [0.20, 0.45],
+    "sam_subpart_contain_frac": [0.35, 0.65],
+    "sam_box_pad_xy_m": [0.003, 0.025],
+    "geo_box_pad_xy_m": [0.025, 0.055],
+    "geo_sam_dedup_xy_m": [0.018, 0.040],
+    "geo_ctr_dedup_m": [0.042, 0.075],
+    "flat_rgb_contrast_min": [16.0, 34.0],
+    "geo_finger_halo_contrast_min": [18.0, 38.0],
+    "box_wall_bridge_m": [0.030, 0.060]
+  }
+}

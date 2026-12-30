@@ -1,0 +1,81 @@
+"""Cross-embodiment RGB-D + SAM 3 + fine 3D geometric manipulation pipeline."""
+from pipeline.diagnostics import build_object_3d_cells, build_pipeline_viz_payload, save_scan_diagnostics
+from pipeline.embodiment import (
+    ArmSpec,
+    EmbodimentAdapter,
+    GenericMuJoCoEmbodiment,
+    GripperSpec,
+    NeroEmbodimentAdapter,
+    RobotInterface,
+    RobotProfile,
+    get_default_embodiment,
+    load_embodiment,
+)
+from pipeline.executor import PickAndPlacePipeline, PickResult
+from pipeline.geom_primitives import (
+    DEFAULT_PRIMITIVE_CONFIG,
+    GeomPrimitive,
+    PrimitiveConfig,
+    detect_hollow_rim_primitives,
+    extract_3d_primitives,
+)
+from pipeline.grasp_learner import RealRobotGraspBandit, compute_pick_reward
+from pipeline.grasp_strategies import GraspCandidate, generate_grasp_candidates
+from pipeline.perception import (
+    ObjectCluster,
+    build_obstacle_tree,
+    detect_drop_bin,
+    detect_white_box,
+    estimate_table_z,
+    find_by_prompt,
+    fit_table_plane,
+    load_perception_params,
+    plane_z,
+    project_pts,
+    segment_tabletop_objects,
+    unproject_obs,
+)
+from pipeline.planner import PROVEN_WHITE_BOX_DROP, GraspPlan, plan_pick_and_place, solve_drop_pair, solve_look_pose
+
+__all__ = [
+    "ArmSpec",
+    "DEFAULT_PRIMITIVE_CONFIG",
+    "EmbodimentAdapter",
+    "GenericMuJoCoEmbodiment",
+    "GeomPrimitive",
+    "GraspCandidate",
+    "GraspPlan",
+    "GripperSpec",
+    "NeroEmbodimentAdapter",
+    "ObjectCluster",
+    "PROVEN_WHITE_BOX_DROP",
+    "PickAndPlacePipeline",
+    "PickResult",
+    "PrimitiveConfig",
+    "RealRobotGraspBandit",
+    "RobotInterface",
+    "RobotProfile",
+    "build_object_3d_cells",
+    "build_obstacle_tree",
+    "build_pipeline_viz_payload",
+    "compute_pick_reward",
+    "detect_drop_bin",
+    "detect_hollow_rim_primitives",
+    "detect_white_box",
+    "estimate_table_z",
+    "extract_3d_primitives",
+    "find_by_prompt",
+    "fit_table_plane",
+    "generate_grasp_candidates",
+    "get_default_embodiment",
+    "load_embodiment",
+    "load_perception_params",
+    "plan_pick_and_place",
+    "plane_z",
+    "project_pts",
+    "save_scan_diagnostics",
+    "segment_tabletop_objects",
+    "solve_drop_pair",
+    "solve_look_pose",
+    "unproject_obs",
+]

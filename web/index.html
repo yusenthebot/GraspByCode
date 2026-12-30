@@ -1,0 +1,984 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NERO Manip Console</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0a0a0a; --panel: #101010; --panel-top: #141414; --elev: #171717;
+    --line: #222; --line-2: #2a2a2a; --line-3: #383838;
+    --text: #ededed; --muted: #a1a1a1; --head: #8f8f8f; --dim: #6b6b6b;
+    --ok: #3fb567; --ok-dim: #2c7a48; --warn: #d6a53c; --warn-dim: #7c6326; --err: #e5595f; --err-dim: #7a3438;
+    --info: #6a93e0; --gold: #ffd740;
+    --radius: 8px; --radius-sm: 6px;
+    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, ui-sans-serif, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text); font: 13px/1.45 var(--sans);
+    font-variant-numeric: tabular-nums;
+    background-image: radial-gradient(130% 90% at 50% -8%, rgba(150,165,185,.05), transparent 46%);
+  }
+  button, input { font: inherit; color: inherit; }
+  .shell { display: flex; flex-direction: column; height: 100%; padding: 12px; gap: 12px; }
+  .topbar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .topbar h1 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: .01em; }
+  .topbar p { margin: 0; color: var(--dim); font-size: 11px; }
+  .badges { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+  .badge { font: 600 10px/1 var(--mono); padding: 5px 8px; border-radius: 99px; border: 1px solid var(--line-2);
+           color: var(--muted); background: var(--panel-top); white-space: nowrap; }
+  .badge.ok { color: var(--ok); border-color: var(--ok-dim); }
+  .badge.warn { color: var(--warn); border-color: var(--warn-dim); }
+  .badge.err { color: var(--err); border-color: var(--err-dim); }
+  .workspace { flex: 1; min-height: 0; display: grid; gap: 12px; grid-template-columns: minmax(300px, 1fr) minmax(420px, 1.6fr) minmax(330px, 1fr); transition: grid-template-columns .18s ease; }
+  .workspace.hide-left { grid-template-columns: 36px minmax(420px, 1.6fr) minmax(330px, 1fr); }
+  .workspace.hide-right { grid-template-columns: minmax(300px, 1fr) minmax(420px, 1.6fr) 36px; }
+  .workspace.hide-left.hide-right { grid-template-columns: 36px 1fr 36px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); display: flex;
+           flex-direction: column; min-height: 0; overflow: hidden; }
+  .panel-title { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-bottom: 1px solid var(--line);
+                 background: var(--panel-top); font-weight: 600; font-size: 12px; }
+  .panel-title .subtle { color: var(--dim); font-weight: 400; font-size: 11px; }
+  .panel-title .right { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .collapse-btn { border: 1px solid var(--line-2); background: var(--elev); color: var(--muted); border-radius: 5px;
+                  padding: 2px 7px; font: 600 11px/1.2 var(--mono); cursor: pointer; transition: background .12s, color .12s, border-color .12s; }
+  .collapse-btn:hover { background: #222; color: var(--text); border-color: var(--line-3); }
+  .panel.collapsed { cursor: pointer; align-items: center; background: var(--panel-top); }
+  .panel.collapsed:hover { background: #181818; border-color: var(--line-3); }
+  .panel.collapsed .scroll,
+  .panel.collapsed .panel-title .subtle,
+  .panel.collapsed .panel-title .collapse-btn { display: none; }
+  .panel.collapsed .panel-title { flex: 1; width: 100%; border-bottom: none; padding: 12px 0; background: transparent;
+                                  flex-direction: column; justify-content: flex-start; align-items: center; gap: 12px; }
+  .panel.collapsed .panel-title .rail-icon { display: inline-block; font: 700 12px/1 var(--mono); color: var(--info); }
+  .panel.collapsed .panel-title .rail-label { writing-mode: vertical-rl; text-orientation: mixed; letter-spacing: .12em;
+                                              text-transform: uppercase; font: 600 10.5px/1 var(--mono); color: var(--muted); }
+  .panel:not(.collapsed) .rail-icon { display: none; }
+  .scroll { overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .scroll > * { flex-shrink: 0; }
+  .frame { border: 1px solid var(--line-2); border-radius: var(--radius-sm); overflow: hidden; background: #000; position: relative; }
+  .frame img { display: block; width: 100%; height: auto; min-height: 60px; }
+  #img-color { cursor: crosshair; }
+  .frame .label { position: absolute; left: 7px; top: 7px; font: 600 10px/1.1 var(--mono); background: rgba(10,14,20,.74);
+                  border: 1px solid rgba(255,255,255,.10); backdrop-filter: blur(4px);
+                  padding: 4px 7px; border-radius: 5px; color: #d8dee9; pointer-events: none; }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; color: var(--dim); font-size: 11px; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+  .scene-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  #scene { flex: 1; width: 100%; min-height: 0; display: block; cursor: grab; background: #070707; }
+  .hud-top { position: absolute; left: 10px; top: 10px; right: 10px; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; pointer-events: none; }
+  .stage-pill { font: 600 10px/1 var(--mono); padding: 4px 7px; border-radius: 99px; background: rgba(12,14,18,.78);
+                border: 1px solid rgba(255,255,255,.10); color: var(--dim); backdrop-filter: blur(4px); }
+  .stage-pill.done { color: var(--ok); border-color: rgba(63,181,103,.45); }
+  .stage-pill.now { color: var(--gold); border-color: rgba(255,215,64,.75); background: rgba(42,35,10,.82); box-shadow: 0 0 10px rgba(255,215,64,.18); }
+  .hud-bot { position: absolute; left: 10px; bottom: 26px; max-width: calc(100% - 20px); pointer-events: none;
+             background: rgba(10,12,16,.80); border: 1px solid rgba(77,208,225,.28); border-radius: 6px;
+             padding: 6px 9px; backdrop-filter: blur(4px); font: 11px/1.35 var(--mono); color: #d8eef2; display: none; }
+  .hud-bot .h-sub { color: var(--muted); font-size: 10px; margin-top: 2px; }
+  .tool { border: 1px solid var(--line-2); background: var(--elev); border-radius: var(--radius-sm); padding: 3px 7px; cursor: pointer; font-size: 10.5px; }
+  .tool:hover { background: #1d1d1d; }
+  .tool.on { border-color: var(--info); color: var(--info); }
+  .tool.accent { border-color: rgba(77,208,225,.55); color: #4dd0e1; }
+  .tool.accent:hover { background: rgba(77,208,225,.12); }
+  .eyebrow { color: var(--head); font: 600 10px/1 var(--sans); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+  .row { display: flex; gap: 6px; align-items: center; }
+  input[type=text] { flex: 1; background: var(--bg); border: 1px solid var(--line-3); border-radius: var(--radius-sm); padding: 7px 9px; }
+  input[type=range] { flex: 1; accent-color: var(--info); }
+  .btn { border: 1px solid var(--line-3); background: var(--elev); border-radius: var(--radius-sm); padding: 7px 12px; cursor: pointer; font-weight: 600; }
+  .btn:hover:not(:disabled) { background: #1f1f1f; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn.go { border-color: var(--ok-dim); color: var(--ok); flex: 1; }
+  .btn.trk { border-color: var(--info); color: var(--info); flex: 1; }
+  .stop { width: 100%; padding: 12px; border-radius: var(--radius); border: 1px solid var(--err-dim); background: #2a1214;
+          color: #ff8a8f; font: 700 14px/1 var(--sans); letter-spacing: .08em; cursor: pointer; }
+  .stop:hover { background: #3a171a; }
+  .card { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel-top); padding: 9px 10px; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 12px; }
+  .kv span { color: var(--dim); } .kv b { font: 500 12px/1.4 var(--mono); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font: 11px/1 var(--mono); padding: 6px 8px; border-radius: 99px; border: 1px solid var(--line-3); cursor: pointer; background: var(--elev); }
+  .chip.on { border-color: var(--ok); color: var(--ok); }
+  table { width: 100%; border-collapse: collapse; font: 11px/1.3 var(--mono); }
+  th { color: var(--dim); font-weight: 500; text-align: right; padding: 3px 4px; border-bottom: 1px solid var(--line); }
+  td { text-align: right; padding: 4px; border-bottom: 1px solid var(--line); }
+  th:first-child, td:first-child { text-align: left; }
+  tr.cand { cursor: pointer; } tr.cand:hover { background: #181818; }
+  tr.chosen { background: rgba(255,215,64,.08); } tr.chosen td:first-child { color: var(--gold); }
+  .s-ok { color: var(--ok); } .s-warn { color: var(--warn); } .s-err { color: var(--err); } .s-dim { color: var(--dim); }
+  .steps { display: flex; flex-wrap: wrap; gap: 4px; }
+  .step { font: 10px/1 var(--mono); padding: 4px 6px; border-radius: 4px; border: 1px solid var(--line-2); color: var(--dim); }
+  .step.done { color: var(--ok); border-color: var(--ok-dim); } .step.now { color: var(--gold); border-color: var(--gold); }
+  #log { font: 11px/1.45 var(--mono); color: var(--muted); white-space: pre-wrap; max-height: 220px; overflow: auto; margin: 0; }
+  .note { color: var(--dim); font-size: 11px; }
+  .val { font: 11px var(--mono); color: var(--muted); min-width: 64px; text-align: right; }
+  @media (max-width: 1100px) {
+    .workspace, .workspace.hide-left, .workspace.hide-right, .workspace.hide-left.hide-right { grid-template-columns: 1fr; }
+    .panel.collapsed .panel-title { flex-direction: row; padding: 9px 12px; }
+    .panel.collapsed .panel-title .rail-label { writing-mode: horizontal-tb; }
+    #scene { min-height: 420px; }
+  }
+</style>
+</head>
+<body>
+<main class="shell">
+  <header class="topbar">
+    <div>
+      <h1>NERO Manip Console</h1>
+      <p>wrist D435i · FFS depth · SAM 3 · dm.embodiment("nero") · whole-hand grasp check (dm.grip) · dm.wbc QP · dm.track · force-limited grip</p>
+    </div>
+    <div class="badges">
+      <span class="badge" id="b-cam">CAM —</span>
+      <span class="badge" id="b-ffs">FFS —</span>
+      <span class="badge" id="b-arm">ARM —</span>
+      <span class="badge" id="b-trk">TARGET —</span>
+      <span class="badge" id="b-exec">IDLE</span>
+    </div>
+  </header>
+  <div class="workspace" id="workspace">
+    <section class="panel" id="panel-left">
+      <div class="panel-title">
+        <span class="rail-icon">»</span>
+        <span class="rail-label">Perception</span>
+        <span class="subtle">click a thing in the image to target it</span>
+        <div class="right"><button class="collapse-btn" id="btn-toggle-left" title="Collapse Perception panel ([)">«</button></div>
+      </div>
+      <div class="scroll">
+        <div class="frame"><img id="img-color" alt="colour camera: instances, target grasp, servo goal"><span class="label">RGB · instances · target</span></div>
+        <div class="frame" id="frame-pipeline" style="display:none"><img id="img-pipeline" alt="pipeline segmented objects & grasp candidates"><span class="label" id="lbl-pipeline">Pipeline · objects &amp; grasp candidates</span></div>
+        <div class="legend"><span><i style="background:var(--ok)"></i>target</span><span><i style="background:#4dd0e1"></i>segmented obj</span><span><i style="background:var(--gold)"></i>best grasp (Q)</span><span><i style="background:var(--err)"></i>rejected</span></div>
+        <div class="frame"><img id="img-depth" alt="FFS depth"><span class="label">FFS depth 0.12–0.9 m</span></div>
+        <div class="frame"><img id="img-ir" alt="IR left"><span class="label">IR left</span></div>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-title"><span>3D Geometric Scene</span><span class="subtle">drag orbit · scroll zoom</span>
+        <div class="right" style="flex-wrap:wrap">
+          <button class="tool accent" id="btn-analyze" title="Run zero-motion 3D tilted-plane, OBB/PCA & RL grasp analysis on live frame">Analyze 3D</button>
+          <button class="tool on" data-layer="cloud">cloud</button>
+          <button class="tool on" data-layer="geom">geom</button>
+          <button class="tool on" data-layer="grasps">grasps</button>
+          <button class="tool on" data-layer="traj">traj</button>
+          <button class="tool on" data-layer="frustum">cam/F</button>
+          <button class="tool on" data-layer="arm">arm</button>
+          <button class="tool" id="cam-iso">Iso</button>
+          <button class="tool" id="cam-top">Top</button>
+          <button class="tool" id="cam-side">Side</button>
+          <button class="tool" id="cam-focus">Focus</button>
+          <button class="tool" id="cam-orbit">Orbit</button>
+        </div>
+      </div>
+      <div class="scene-wrap">
+        <canvas id="scene"></canvas>
+        <canvas id="scene-arm" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
+        <div class="hud-top" id="hud-stages">
+          <span class="stage-pill" data-st="0">① Depth→Plane</span>
+          <span class="stage-pill" data-st="1">② 3D Cells/PCA</span>
+          <span class="stage-pill" data-st="2">③ Grasp Synth</span>
+          <span class="stage-pill" data-st="3">④ SO(3) IK+Col</span>
+          <span class="stage-pill" data-st="4">⑤ LinUCB Q*</span>
+        </div>
+        <div class="hud-bot" id="hud-reason"></div>
+      </div>
+    </section>
+    <section class="panel" id="panel-right">
+      <div class="panel-title">
+        <span class="rail-icon">«</span>
+        <span class="rail-label">Control</span>
+        <div class="right"><button class="collapse-btn" id="btn-toggle-right" title="Collapse Control panel (])">»</button></div>
+      </div>
+      <div class="scroll">
+        <div class="row"><button class="stop" id="stop" style="flex:2">STOP · hold position</button><button class="btn" id="home" style="flex:1;padding:12px">Back home</button><button class="btn" id="open" style="flex:1;padding:12px">Open gripper</button></div>
+        <div class="card" id="pipe-card">
+          <div class="eyebrow" style="display:flex;justify-content:space-between;align-items:center">
+            <span>Pipeline · Segmented Objects &amp; Grasp Candidates</span>
+            <span id="pipe-rl-badge" style="color:var(--gold);font-family:var(--mono)">RL —</span>
+          </div>
+          <div class="chips" id="pipe-objs" style="margin-bottom:8px"><span class="note">Waiting for pipeline run…</span></div>
+          <div style="overflow-x:auto">
+            <table>
+              <thead><tr><th>#</th><th style="text-align:left">candidate</th><th>Q</th><th>UCB</th><th>gap</th><th style="text-align:left">state</th></tr></thead>
+              <tbody id="pipe-cands"></tbody>
+            </table>
+          </div>
+        </div>
+        <div>
+          <div class="eyebrow">1 · Find (SAM 3, no motion)</div>
+          <div class="row"><input type="text" id="prompt" value="green box" placeholder="English text prompt"><button class="btn" id="find">Find</button></div>
+        </div>
+        <div>
+          <div class="eyebrow">2 · Target (or click it in the image)</div>
+          <div class="chips" id="insts"><span class="note">Find first</span></div>
+        </div>
+        <div class="card kv" id="plan-sum"><span>grasp</span><b>none yet</b></div>
+        <div>
+          <div class="eyebrow">Cell graph · whole-hand check (click a passing one to choose)</div>
+          <div style="overflow-x:auto"><table><thead><tr><th>#</th><th>kind</th><th>total</th><th title="contact faces parallel to the pads">par</th><th title="pad area over the thing">area</th><th title="open-finger margin">wid</th><th title="fingertips past the near face">dep</th><th title="joint margin">rch</th><th title="clearance on the way in">clr</th><th>dir</th><th style="text-align:left">state</th></tr></thead><tbody id="cands"></tbody></table></div>
+        </div>
+        <div class="card kv" id="qp"><span>QP</span><b>idle</b></div>
+        <div>
+          <div class="eyebrow">3 · Grip force</div>
+          <div class="row"><span class="note" style="width:62px">torque</span><input type="range" id="effort" min="0.1" max="2" step="0.05" value="0.6"><span class="val" id="effort-v">0.60 N·m</span></div>
+          <div class="row"><span class="note" style="width:62px">squeeze</span><input type="range" id="squeeze" min="0" max="6" step="0.5" value="2"><span class="val" id="squeeze-v">2.0 mm</span></div>
+          <div class="note">closes slowly; contact = fingers stop following; then only squeeze past contact, torque-limited</div>
+        </div>
+        <div class="row">
+          <button class="btn trk" id="track" disabled>Track (hover)</button>
+          <button class="btn go" id="grasp" disabled>Grasp</button>
+        </div>
+        <div class="steps" id="steps"></div>
+        <div class="card kv" id="tel"></div>
+        <div><div class="eyebrow">Log</div><pre id="log"></pre></div>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+let tel = null, plan = null, planKey = "", cloud = null, servo = null, state = null, pipeViz = null, pipeTs = 0, pipeOvTs = 0;
+let hoveredCandIdx = -1, autoOrbit = false;
+const layers = { cloud: true, geom: true, grasps: true, traj: true, frustum: true, cells: true, target: true, arm: true };
+const PHASES = ["to pre-grasp", "approach", "descend", "close", "lift", "hold", "put down", "open", "back out", "home"];
+
+function feed(img, name) {
+  const next = () => { img.src = `/api/${name}.jpg?t=${Date.now()}`; };
+  img.onload = () => setTimeout(next, 70);
+  img.onerror = () => setTimeout(next, 800);
+  next();
+}
+feed($("img-color"), "color"); feed($("img-depth"), "depth"); feed($("img-ir"), "ir");
+
+async function getJSON(u) { const r = await fetch(u, { cache: "no-store" }); return r.json(); }
+async function post(u, body) {
+  const r = await fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.ok === false) alert(j.error || `request failed (${r.status})`);
+  return j;
+}
+async function pollState() {
+  try {
+    state = await getJSON("/api/state");
+    tel = state.tel; servo = state.servo;
+    if (state.pipeline_viz && state.pipeline_viz.ts !== pipeTs) {
+      pipeViz = state.pipeline_viz;
+      pipeTs = pipeViz.ts || 0;
+      renderPipelineViz();
+    }
+    renderStatus();
+    const key = state.plan ? `${state.plan.inst}|${state.plan.ms}|${state.plan.chosen}` : "";
+    if (key !== planKey) { planKey = key; plan = key ? await getJSON("/api/plan") : null; renderPlan(); }
+  } catch (e) { $("b-cam").className = "badge err"; $("b-cam").textContent = "SERVER OFFLINE"; }
+  setTimeout(pollState, 100);
+}
+async function pollCloud() {
+  try {
+    const buf = await (await fetch("/api/cloud.bin", { cache: "no-store" })).arrayBuffer();
+    const n = new Uint32Array(buf, 0, 1)[0];
+    cloud = { n, xyz: new Float32Array(buf, 4, n * 3), rgb: new Uint8Array(buf, 4 + n * 12, n * 3) };
+  } catch (e) {}
+  setTimeout(pollCloud, 350);
+}
+pollState(); pollCloud();
+
+function badge(id, cls, text) { $(id).className = `badge ${cls}`; $(id).textContent = text; }
+const f3 = (v) => v.map(x => x.toFixed(3)).join(", ");
+function renderStatus() {
+  const t = tel || {};
+  if (t.t) {
+    badge("b-cam", Date.now() / 1000 - t.t < 1 ? "ok" : "warn", `CAM ${t.fps} Hz`);
+    if (t.depth_source === "d435i") badge("b-ffs", "ok", "DEPTH D435i");
+    else badge("b-ffs", t.ffs_ms < 150 ? "ok" : "warn", `FFS ${Math.round(t.ffs_ms)} ms`);
+    const st = t.status || {};
+    badge("b-arm", st.ok ? "ok" : "err", `ARM ${String(st.ctrl_mode || "").replace(/\(.*/, "")} ${st.ok ? "OK" : "FAULT " + st.err}`);
+    const tg = t.target;
+    if (!tg) badge("b-trk", "", "TARGET —");
+    else badge("b-trk", tg.ok ? (tg.frozen ? "warn" : "ok") : "err", tg.ok ? `TARGET ${tg.frozen ? "FROZEN" : "TRACKED"} ${tg.speed_cm_s} cm/s` : `TARGET LOST: ${tg.why}`);
+    const j = t.joints.map((v, i) => `<span>j${i + 1}</span><b>${v.toFixed(2)}°</b>`).join("");
+    const fn = t.force_n || [0, 0, 0];
+    const fnorm = t.force_norm_n != null ? t.force_norm_n : 0;
+    const fcls = fnorm > 8 ? "s-err" : (fnorm > 2.5 ? "s-warn" : "");
+    $("tel").innerHTML = `${j}<span>gripper</span><b>${t.gripper_mm} mm · ${t.gripper_nm.toFixed(2)} N·m</b>` +
+      `<span>tip force</span><b class="${fcls}">[${fn.map(x => (x >= 0 ? "+" : "") + x.toFixed(1)).join(", ")}] N · |F| ${fnorm.toFixed(1)} N <button class="mini" onclick="post('/api/ctrl/tare_force',{})" style="margin-left:6px;padding:1px 6px;font-size:11px">Tare</button></b>` +
+      `<span>fingertip</span><b>${f3(t.tip)} m</b>` +
+      (tg ? `<span>target</span><b>${f3(tg.centre)} m · ${tg.pts} pts</b>` : "") +
+      (servo && servo.err_mm != null && servo.phase === "approach" ? `<span>hover err</span><b>${servo.err_mm.toFixed(1)} mm</b>` : "") +
+      (servo && servo.why && servo.phase !== "idle" ? `<span>holding</span><b class="s-warn">${servo.why}</b>` : "") +
+      `<span>arm speed</span><b>${t.arm_speed} °/s · frame lag ${t.frame_lag_ms} ms</b>` +
+      `<span>depth</span><b>${t.depth_source === "d435i" ? "D435i native" : "FFS " + t.ffs_gpu_ms + " ms"} · ${t.n_cloud} pts</b>`;
+  }
+  const qp = servo && servo.qp;
+  $("qp").innerHTML = qp && qp.rows != null ? `<span>QP</span><b>${servo.phase === "idle" ? "last run" : "running"} · flag ${qp.flag}</b>
+    <span>nearest obstacle</span><b class="${qp.min_dist != null && qp.min_dist < 0.015 ? "s-warn" : ""}">${qp.min_dist != null ? (1000 * qp.min_dist).toFixed(0) + " mm" : "—"}</b>
+    <span>rows</span><b>${qp.active} active of ${qp.rows}</b><span>solve / step</span><b>${(qp.solve_ms || 0).toFixed(2)} / ${(qp.step_ms || 0).toFixed(2)} ms</b>
+    <span>goal error</span><b>${qp.err != null ? (1000 * qp.err).toFixed(1) + " mm" : "—"}</b><span>env cloud</span><b>${qp.cloud_n || 0} voxels</b>` : "<span>QP</span><b>idle</b>";
+  const busy = servo && servo.phase !== "idle";
+  if (busy) badge("b-exec", "warn", `${servo.mode.toUpperCase()} · ${servo.phase}`);
+  else if (servo && servo.result) badge("b-exec", servo.result === "done" ? "ok" : "err", servo.result.split(":")[0]);
+  else badge("b-exec", "", state.planning ? "PLANNING…" : "IDLE");
+  const canGo = plan && plan.ok && !busy && !state.planning;
+  $("track").disabled = !canGo; $("grasp").disabled = !canGo; $("find").disabled = busy; $("home").disabled = busy; $("open").disabled = busy;
+  // instances
+  const ins = state.instances || [];
+  $("insts").innerHTML = ins.length ? ins.map(i => `<span class="chip ${plan && plan.inst === i.id ? "on" : ""}" data-id="${i.id}">#${i.id} · ${(i.px / 1000).toFixed(1)}k px${i.centre ? " · " + i.centre.slice(0, 2).map(v => v.toFixed(2)).join(",") : ""}</span>`).join("")
+    : `<span class="note">${state.prompt ? "nothing found" : "Find first"}</span>`;
+  $("insts").querySelectorAll(".chip").forEach(c => c.onclick = () => post("/api/target", { inst: +c.dataset.id }));
+  // phases
+  const cur = busy ? PHASES.indexOf(servo.phase) : -1;
+  $("steps").innerHTML = (servo && servo.mode === "track" && busy) ? `<span class="step now">tracking: hovering over the target</span>` :
+    PHASES.map((p, i) => `<span class="step ${cur > i ? "done" : cur === i ? "now" : ""}">${p}</span>`).join("");
+  const log = $("log"), atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
+  log.textContent = (state.log || []).join("\n");
+  if (atEnd) log.scrollTop = log.scrollHeight;
+}
+function escaped(value) {
+  const node = document.createElement("span");
+  node.textContent = String(value ?? "");
+  return node.innerHTML;
+}
+function renderPipelineViz() {
+  if (!pipeViz) return;
+  if (pipeViz.has_overlay) {
+    $("frame-pipeline").style.display = "block";
+    const ovTs = pipeViz.overlay_ts || pipeViz.ts || 0;
+    if (ovTs !== pipeOvTs) {
+      pipeOvTs = ovTs;
+      $("img-pipeline").src = `/api/pipeline.jpg?t=${ovTs}`;
+    }
+    $("lbl-pipeline").textContent = pipeViz.note ? `Pipeline · ${pipeViz.note}` : "Pipeline · objects & grasp candidates";
+  }
+  const b = pipeViz.bandit || {};
+  $("pipe-rl-badge").textContent = b.n_updates != null
+    ? `RL #${b.n_updates} · SR ${(100 * (b.rolling_sr || 0)).toFixed(0)}%${b.last_reward != null ? " · R=" + (b.last_reward >= 0 ? "+" : "") + b.last_reward.toFixed(2) : ""}`
+    : "RL ready";
+  const objs = pipeViz.objects || [];
+  $("pipe-objs").innerHTML = objs.length
+    ? objs.map((o, i) => `<span class="chip ${o.active ? "on" : ""}" style="${o.active ? "" : "border-color:#295b63;color:#4dd0e1"}">#${i + 1} ${escaped(o.label)} (${escaped(o.source)}) ${Math.round(o.w_thin_mm)}×${Math.round(o.w_wide_mm)}×${Math.round(o.height_mm)}mm</span>`).join("")
+    : `<span class="note">No segmented objects</span>`;
+  const cands = pipeViz.candidates || [];
+  $("pipe-cands").innerHTML = cands.length
+    ? cands.map((c, i) => `<tr class="cand ${c.chosen ? "chosen" : ""}" data-ci="${i}">
+        <td>${c.chosen ? "★" : i + 1}</td>
+        <td style="text-align:left">${escaped(c.strategy)}</td>
+        <td>${c.q_pred != null ? (c.q_pred >= 0 ? "+" : "") + c.q_pred.toFixed(2) : "—"}</td>
+        <td>${c.ucb_bonus != null ? "+" + c.ucb_bonus.toFixed(2) : "—"}</td>
+        <td>${c.gap_mm != null ? c.gap_mm.toFixed(1) + "mm" : "—"}</td>
+        <td style="text-align:left" class="${c.chosen ? "s-ok" : c.ok ? "s-warn" : "s-err"}">${c.chosen ? "CHOSEN" : c.ok ? "feasible" : escaped(c.reason || "no-IK")}</td>
+      </tr>`).join("")
+    : `<tr><td colspan="6" class="s-dim">no grasp candidates yet</td></tr>`;
+  $("pipe-cands").querySelectorAll("tr[data-ci]").forEach(tr => {
+    tr.onmouseenter = () => { hoveredCandIdx = +tr.dataset.ci; };
+    tr.onmouseleave = () => { hoveredCandIdx = -1; };
+  });
+  // Update 5-stage geometric reasoning strip + bottom decision HUD
+  const stMap = { scan: 1, ibvs: 1, push: 2, plan: 4, exec: 4, lift: 4, drop: 4, done: 5, verify: 5 };
+  const activeIdx = stMap[pipeViz.stage] != null ? stMap[pipeViz.stage] : (cands.length ? 4 : 1);
+  document.querySelectorAll("#hud-stages .stage-pill").forEach(el => {
+    const k = +el.dataset.st;
+    el.className = "stage-pill" + (k < activeIdx ? " done" : k === activeIdx ? " now" : "");
+  });
+  const hr = $("hud-reason");
+  if (pipeViz.reasoning || pipeViz.table_slope_deg != null) {
+    const slopeStr = pipeViz.table_slope_deg != null ? `Tilted plane ${pipeViz.table_slope_deg.toFixed(2)}°` : "";
+    const ibvsStr = pipeViz.ibvs ? ` · IBVS Δ=${pipeViz.ibvs.dxy_mm}mm` : "";
+    const jawStr = pipeViz.max_rigid_width_mm ? ` · jaw≤${pipeViz.max_rigid_width_mm.toFixed(0)}mm` : "";
+    hr.innerHTML = `<div>${escaped(pipeViz.reasoning || pipeViz.note || "")}</div><div class="h-sub">${slopeStr}${jawStr}${escaped(ibvsStr)}</div>`;
+    hr.style.display = "block";
+  } else {
+    hr.style.display = "none";
+  }
+}
+function renderPlan() {
+  const tb = $("cands");
+  if (!plan) { $("plan-sum").innerHTML = "<span>grasp</span><b>none yet</b>"; tb.innerHTML = ""; return; }
+  const sz = plan.size_cm ? plan.size_cm.map(v => v.toFixed(1)).join(" × ") + " cm" : "—";
+  const n = plan.cands.length, ok = plan.cands.filter(c => c.ok).length;
+  $("plan-sum").innerHTML = `<span>target</span><b>'${escaped(plan.prompt)}' #${plan.inst}</b>
+    <span>result</span><b class="${plan.ok ? "s-ok" : "s-err"}">${plan.ok ? "a passing grasp chosen" : escaped(plan.reason || "rejected")}</b>
+    <span>object</span><b>${plan.centre ? f3(plan.centre) + " m" : "—"}</b><span>size</span><b>${sz}</b>
+    <span>cells</span><b>${n} checked with the whole hand · ${ok} pass · env ${plan.n_env || 0} pts</b>
+    <span>time</span><b>${Math.round(plan.ms || 0)} ms</b>`;
+  const dir = (a) => a[2] < -0.85 ? "top" : a[2] < -0.3 ? "tilt" : "side";
+  const sc = (c, k) => c.scores ? c.scores[k].toFixed(2) : "";
+  tb.innerHTML = plan.cands.map((c, i) => `<tr class="cand ${plan.chosen === i ? "chosen" : ""}" data-i="${i}">
+    <td>${plan.chosen === i ? "▶ " : ""}${i}</td><td>${escaped(c.kind)}</td><td>${c.ok ? c.total.toFixed(2) : ""}</td>
+    <td>${sc(c, "parallel")}</td><td>${sc(c, "area")}</td><td>${sc(c, "width")}</td><td>${sc(c, "depth")}</td><td>${sc(c, "reach")}</td><td>${sc(c, "clear")}</td>
+    <td>${dir(c.approach)} ${Math.round(Math.acos(Math.max(-1, Math.min(1, -c.approach[2]))) * 57.3)}°</td>
+    <td style="text-align:left" class="${c.ok ? "s-ok" : "s-err"}">${c.ok ? "OK" : escaped(c.reason)}</td></tr>`).join("")
+    || `<tr><td colspan="11" class="s-dim">no candidate</td></tr>`;
+  tb.querySelectorAll("tr.cand").forEach(tr => tr.onclick = () => { const c = plan.cands[+tr.dataset.i]; if (c.ok) post("/api/select", { index: +tr.dataset.i }); });
+}
+$("find").onclick = () => post("/api/find", { prompt: $("prompt").value });
+$("prompt").onkeydown = (e) => { if (e.key === "Enter") $("find").click(); };
+$("img-color").onclick = (e) => {
+  const r = e.target.getBoundingClientRect();
+  post("/api/target", { u: (e.clientX - r.left) / r.width * 640, v: (e.clientY - r.top) / r.height * 360 });
+};
+$("stop").onclick = () => post("/api/stop");
+$("open").onclick = () => { if (confirm("Open the gripper? Whatever it holds is let go where it is.")) post("/api/open"); };
+$("home").onclick = () => { if (confirm("Move the arm back to the look pose? The path is checked against the table first; STOP holds it.")) post("/api/home"); };
+function sendGrip() {
+  const ef = +$("effort").value, sq = +$("squeeze").value;
+  $("effort-v").textContent = `${ef.toFixed(2)} N·m`; $("squeeze-v").textContent = `${sq.toFixed(1)} mm`;
+  post("/api/grip", { effort: ef, squeeze: sq / 1000 });
+}
+$("effort").onchange = sendGrip; $("squeeze").onchange = sendGrip;
+$("effort").oninput = () => $("effort-v").textContent = `${(+$("effort").value).toFixed(2)} N·m`;
+$("squeeze").oninput = () => $("squeeze-v").textContent = `${(+$("squeeze").value).toFixed(1)} mm`;
+$("track").onclick = () => post("/api/track");
+$("grasp").onclick = () => {
+  const c = plan.cands[plan.chosen];
+  if (confirm(`Grasp '${plan.prompt}' #${plan.inst}?\n\n${c.kind} grasp, total ${c.total.toFixed(2)}; grip limit ${(+$("effort").value).toFixed(2)} N·m, squeeze ${$("squeeze").value} mm.\nThe arm follows the thing, comes in, grips, lifts, puts it back and returns. STOP holds it where it is.`))
+    post("/api/grasp");
+};
+document.querySelectorAll("[data-layer]").forEach(b => b.onclick = () => { layers[b.dataset.layer] = !layers[b.dataset.layer]; b.classList.toggle("on"); });
+
+// ---------- 3D Geometric Scene ----------
+const cv = $("scene"), cx = cv.getContext("2d");
+// Synced transparent WebGL overlay rendering ONLY the real full-res CAD AgileX NERO URDF arm
+const cvArm = $("scene-arm");
+const glArm = (() => {
+  try {
+    return cvArm.getContext("webgl", { alpha: true, antialias: true, depth: true, premultipliedAlpha: false });
+  } catch (e) { return null; }
+})();
+let armProg = null, armMeshes = new Map(), armReady = false;
+let heldBuf = null, heldBufKey = "";
+function syncHeldWebGL(holding) {
+  if (!glArm || !holding || !holding.cells_local || !holding.cells_local.length) {
+    heldBuf = null; heldBufKey = ""; return;
+  }
+  const key = `${holding.label}|${holding.cells_local.length}|${(holding.ctr_local || []).join(",")}`;
+  if (key === heldBufKey && heldBuf) return;
+  const verts = [], norms = [];
+  holding.cells_local.forEach(cell => {
+    const V = cell.v || [], F = cell.f || [];
+    F.forEach(([ia, ib, ic]) => {
+      const a = V[ia], b = V[ib], c = V[ic];
+      if (!a || !b || !c) return;
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+      const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      nx /= nl; ny /= nl; nz /= nl;
+      verts.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+      norms.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+    });
+  });
+  if (!verts.length) { heldBuf = null; heldBufKey = ""; return; }
+  const vb = heldBuf ? heldBuf.vb : glArm.createBuffer();
+  const nb = heldBuf ? heldBuf.nb : glArm.createBuffer();
+  glArm.bindBuffer(glArm.ARRAY_BUFFER, vb);
+  glArm.bufferData(glArm.ARRAY_BUFFER, new Float32Array(verts), glArm.DYNAMIC_DRAW);
+  glArm.bindBuffer(glArm.ARRAY_BUFFER, nb);
+  glArm.bufferData(glArm.ARRAY_BUFFER, new Float32Array(norms), glArm.DYNAMIC_DRAW);
+  const rgb = holding.rgb || [180, 232, 200];
+  // Blend real object color gently with crisp emerald clarity so it stands out cleanly between dark fingers
+  const col = [
+    Math.min(1, (rgb[0] / 255) * 0.68 + 0.14),
+    Math.min(1, (rgb[1] / 255) * 0.68 + 0.30),
+    Math.min(1, (rgb[2] / 255) * 0.68 + 0.20),
+    1.0,
+  ];
+  heldBuf = { vb, nb, count: verts.length / 3, rgba: col };
+  heldBufKey = key;
+}
+if (glArm) {
+  const mkS = (t, src) => {
+    const s = glArm.createShader(t); glArm.shaderSource(s, src); glArm.compileShader(s);
+    if (!glArm.getShaderParameter(s, glArm.COMPILE_STATUS)) { console.error(glArm.getShaderInfoLog(s)); return null; }
+    return s;
+  };
+  const vs = mkS(glArm.VERTEX_SHADER, `
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    uniform mat3 uR;
+    uniform vec3 uP;
+    uniform vec3 uEye, uFwd, uRight, uUp;
+    uniform float uF, uW, uH;
+    varying vec3 vN, vV;
+    void main() {
+      vec3 wp = uR * aPos + uP;
+      vN = normalize(uR * aNorm);
+      vV = normalize(uEye - wp);
+      vec3 d = wp - uEye;
+      float z = dot(d, uFwd);
+      float near = 0.04, far = 12.0;
+      gl_Position = vec4(
+        (2.0 * uF / uW) * dot(d, uRight),
+        (2.0 * uF / uH) * dot(d, uUp),
+        (z * (far + near) - 2.0 * far * near) / (far - near),
+        z
+      );
+    }
+  `);
+  const fs = mkS(glArm.FRAGMENT_SHADER, `
+    precision mediump float;
+    uniform vec4 uCol;
+    varying vec3 vN, vV;
+    void main() {
+      vec3 N = normalize(vN);
+      vec3 V = normalize(vV);
+      if (dot(N, V) < 0.0) N = -N;
+      vec3 L1 = normalize(vec3(0.45, -0.35, 0.82));
+      vec3 L2 = normalize(vec3(-0.60, 0.55, 0.58));
+      float d1 = max(dot(N, L1), 0.0);
+      float d2 = max(dot(N, L2), 0.0);
+      vec3 H1 = normalize(L1 + V);
+      float spec = pow(max(dot(N, H1), 0.0), 36.0) * 0.28;
+      float rim = pow(1.0 - max(dot(N, V), 0.0), 2.6) * 0.26;
+      vec3 base = uCol.rgb * (0.34 + 0.62 * d1 + 0.28 * d2) + vec3(spec) + vec3(0.55, 0.72, 0.92) * rim;
+      gl_FragColor = vec4(clamp(base, 0.0, 1.0), uCol.a);
+    }
+  `);
+  if (vs && fs) {
+    armProg = glArm.createProgram();
+    glArm.attachShader(armProg, vs); glArm.attachShader(armProg, fs); glArm.linkProgram(armProg);
+    if (glArm.getProgramParameter(armProg, glArm.LINK_STATUS)) {
+      armProg.aPos = glArm.getAttribLocation(armProg, "aPos");
+      armProg.aNorm = glArm.getAttribLocation(armProg, "aNorm");
+      ["uR","uP","uEye","uFwd","uRight","uUp","uF","uW","uH","uCol"].forEach(k => armProg[k] = glArm.getUniformLocation(armProg, k));
+      (async function loadUrdfMeshes() {
+        try {
+          const r = await fetch("/api/robot_meshes.json", { cache: "force-cache" });
+          if (!r.ok) throw new Error("http " + r.status);
+          const data = await r.json();
+          const b64ToBytes = (s) => {
+            const bin = atob(s), out = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+            return out.buffer;
+          };
+          (data.meshes || []).forEach(m => {
+            const vb = glArm.createBuffer(), nb = glArm.createBuffer(), ib = glArm.createBuffer();
+            const vArr = new Float32Array(b64ToBytes(m.v_b64));
+            const nArr = new Float32Array(b64ToBytes(m.n_b64));
+            const iArr = new Uint16Array(b64ToBytes(m.i_b64));
+            glArm.bindBuffer(glArm.ARRAY_BUFFER, vb); glArm.bufferData(glArm.ARRAY_BUFFER, vArr, glArm.STATIC_DRAW);
+            glArm.bindBuffer(glArm.ARRAY_BUFFER, nb); glArm.bufferData(glArm.ARRAY_BUFFER, nArr, glArm.STATIC_DRAW);
+            glArm.bindBuffer(glArm.ELEMENT_ARRAY_BUFFER, ib); glArm.bufferData(glArm.ELEMENT_ARRAY_BUFFER, iArr, glArm.STATIC_DRAW);
+            armMeshes.set(m.id, { vb, nb, ib, count: iArr.length, rgba: m.rgba });
+          });
+          armReady = armMeshes.size > 0;
+        } catch (e) { setTimeout(loadUrdfMeshes, 2500); }
+      })();
+    } else { armProg = null; }
+  }
+}
+function renderArmUrdf(B, F, W, H, dpr) {
+  if (!glArm || !armProg) return false;
+  const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+  if (cvArm.width !== pw || cvArm.height !== ph) { cvArm.width = pw; cvArm.height = ph; }
+  glArm.viewport(0, 0, pw, ph);
+  glArm.clearColor(0, 0, 0, 0);
+  glArm.clear(glArm.COLOR_BUFFER_BIT | glArm.DEPTH_BUFFER_BIT);
+  if (!armReady || !layers.arm || !tel || !tel.robot_geom_poses || !tel.robot_geom_poses.length) return false;
+  glArm.enable(glArm.DEPTH_TEST);
+  glArm.depthFunc(glArm.LEQUAL);
+  glArm.disable(glArm.BLEND);
+  glArm.useProgram(armProg);
+  glArm.uniform3fv(armProg.uEye, B.eye);
+  glArm.uniform3fv(armProg.uFwd, B.f);
+  glArm.uniform3fv(armProg.uRight, B.r);
+  glArm.uniform3fv(armProg.uUp, B.u);
+  glArm.uniform1f(armProg.uF, F);
+  glArm.uniform1f(armProg.uW, W);
+  glArm.uniform1f(armProg.uH, H);
+  glArm.enableVertexAttribArray(armProg.aPos);
+  glArm.enableVertexAttribArray(armProg.aNorm);
+  const Rcol = new Float32Array(9);
+  for (let i = 0; i < tel.robot_geom_poses.length; i++) {
+    const gp = tel.robot_geom_poses[i];
+    const m = armMeshes.get(gp.id);
+    if (!m) continue;
+    const R = gp.R;
+    // Row-major R -> column-major GLSL mat3
+    Rcol[0]=R[0]; Rcol[1]=R[3]; Rcol[2]=R[6];
+    Rcol[3]=R[1]; Rcol[4]=R[4]; Rcol[5]=R[7];
+    Rcol[6]=R[2]; Rcol[7]=R[5]; Rcol[8]=R[8];
+    glArm.uniformMatrix3fv(armProg.uR, false, Rcol);
+    glArm.uniform3fv(armProg.uP, gp.p);
+    glArm.uniform4fv(armProg.uCol, m.rgba);
+    glArm.bindBuffer(glArm.ARRAY_BUFFER, m.vb);
+    glArm.vertexAttribPointer(armProg.aPos, 3, glArm.FLOAT, false, 0, 0);
+    glArm.bindBuffer(glArm.ARRAY_BUFFER, m.nb);
+    glArm.vertexAttribPointer(armProg.aNorm, 3, glArm.FLOAT, false, 0, 0);
+    glArm.bindBuffer(glArm.ELEMENT_ARRAY_BUFFER, m.ib);
+    glArm.drawElements(glArm.TRIANGLES, m.count, glArm.UNSIGNED_SHORT, 0);
+  }
+  // Render grasped 3D geometric object inside the same depth-buffered WebGL pass so URDF fingers occlude naturally!
+  const hold = pipeViz && pipeViz.holding;
+  syncHeldWebGL(hold);
+  if (heldBuf && layers.geom && tel && tel.T_gripper) {
+    const T = tel.T_gripper;
+    // Row-major 4x4 T -> column-major GLSL mat3 R + vec3 P
+    Rcol[0]=T[0][0]; Rcol[1]=T[1][0]; Rcol[2]=T[2][0];
+    Rcol[3]=T[0][1]; Rcol[4]=T[1][1]; Rcol[5]=T[2][1];
+    Rcol[6]=T[0][2]; Rcol[7]=T[1][2]; Rcol[8]=T[2][2];
+    glArm.uniformMatrix3fv(armProg.uR, false, Rcol);
+    glArm.uniform3fv(armProg.uP, [T[0][3], T[1][3], T[2][3]]);
+    glArm.uniform4fv(armProg.uCol, heldBuf.rgba);
+    glArm.bindBuffer(glArm.ARRAY_BUFFER, heldBuf.vb);
+    glArm.vertexAttribPointer(armProg.aPos, 3, glArm.FLOAT, false, 0, 0);
+    glArm.bindBuffer(glArm.ARRAY_BUFFER, heldBuf.nb);
+    glArm.vertexAttribPointer(armProg.aNorm, 3, glArm.FLOAT, false, 0, 0);
+    glArm.drawArrays(glArm.TRIANGLES, 0, heldBuf.count);
+  }
+  return true;
+}
+const view0 = { yaw: 0.79, pitch: 0.55, dist: 1.18, target: [-0.34, 0.0, 0.08] };
+let view = { ...view0, target: [...view0.target] };
+$("cam-iso").onclick = () => { autoOrbit = false; $("cam-orbit").classList.remove("on"); view = { ...view0, target: [...view0.target] }; };
+$("cam-top").onclick = () => { autoOrbit = false; $("cam-orbit").classList.remove("on"); view = { yaw: 0.0, pitch: 1.48, dist: 1.05, target: [-0.36, 0.0, 0.02] }; };
+$("cam-side").onclick = () => { autoOrbit = false; $("cam-orbit").classList.remove("on"); view = { yaw: 1.55, pitch: 0.20, dist: 1.05, target: [-0.36, 0.0, 0.08] }; };
+$("cam-focus").onclick = () => {
+  autoOrbit = false; $("cam-orbit").classList.remove("on");
+  const act = pipeViz && (pipeViz.objects || []).find(o => o.active) || (pipeViz && (pipeViz.objects || [])[0]);
+  if (act && act.ctr_xy) view = { yaw: 0.65, pitch: 0.52, dist: 0.48, target: [act.ctr_xy[0], act.ctr_xy[1], (act.local_tz || 0) + 0.03] };
+};
+$("cam-orbit").onclick = () => { autoOrbit = !autoOrbit; $("cam-orbit").classList.toggle("on", autoOrbit); };
+$("btn-analyze").onclick = () => post("/api/pipeline/analyze", {});
+let drag = null;
+cv.onmousedown = (e) => { autoOrbit = false; $("cam-orbit").classList.remove("on"); drag = { x: e.clientX, y: e.clientY, yaw: view.yaw, pitch: view.pitch }; cv.style.cursor = "grabbing"; };
+window.onmouseup = () => { drag = null; cv.style.cursor = "grab"; };
+window.onmousemove = (e) => { if (!drag) return; view.yaw = drag.yaw - (e.clientX - drag.x) * 0.008;
+  view.pitch = Math.max(-0.2, Math.min(1.52, drag.pitch + (e.clientY - drag.y) * 0.008)); };
+cv.onwheel = (e) => { e.preventDefault(); view.dist = Math.max(0.24, Math.min(4, view.dist * Math.exp(e.deltaY * 0.001))); };
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a) => { const n = Math.hypot(...a) || 1e-12; return mul(a, 1 / n); };
+function camBasis() {
+  const cp = Math.cos(view.pitch), sp = Math.sin(view.pitch), cy = Math.cos(view.yaw), sy = Math.sin(view.yaw);
+  const eye = [view.target[0] + view.dist * cp * cy, view.target[1] + view.dist * cp * sy, view.target[2] + view.dist * sp];
+  const f = norm(sub(view.target, eye)), r = norm(cross(f, [0, 0, 1])), u = cross(r, f);
+  return { eye, f, r, u };
+}
+function draw(nowMs = 0) {
+  if (autoOrbit && !drag) view.yaw += 0.0035;
+  const tSec = nowMs * 0.001;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cx.fillStyle = "#07090c"; cx.fillRect(0, 0, W, H);
+  const B = camBasis(), F = 0.9 * Math.min(W, H);
+  const P = (p) => { const d = sub(p, B.eye), z = dot(d, B.f); if (z < 0.04) return null;
+    return [W / 2 + F * dot(d, B.r) / z, H / 2 - F * dot(d, B.u) / z, z]; };
+  const line = (a, b, color, w = 1, dash = null) => { const A = P(a), C = P(b); if (!A || !C) return;
+    cx.save(); if (dash) cx.setLineDash(dash); cx.strokeStyle = color; cx.lineWidth = w;
+    cx.beginPath(); cx.moveTo(A[0], A[1]); cx.lineTo(C[0], C[1]); cx.stroke(); cx.restore(); };
+  const poly = (pts3, fill, stroke = null, lw = 1) => {
+    const ps = pts3.map(P); if (ps.some(p => !p)) return;
+    cx.beginPath(); cx.moveTo(ps[0][0], ps[0][1]);
+    for (let i = 1; i < ps.length; i++) cx.lineTo(ps[i][0], ps[i][1]);
+    cx.closePath(); if (fill) { cx.fillStyle = fill; cx.fill(); }
+    if (stroke) { cx.strokeStyle = stroke; cx.lineWidth = lw; cx.stroke(); }
+  };
+  const dotAt = (p, color, r = 3) => { const A = P(p); if (!A) return; cx.fillStyle = color; cx.beginPath(); cx.arc(A[0], A[1], r, 0, 7); cx.fill(); };
+  const ringAt = (p, color, r = 8, lw = 1.6) => { const A = P(p); if (!A) return; cx.strokeStyle = color; cx.lineWidth = lw; cx.beginPath(); cx.arc(A[0], A[1], r, 0, 7); cx.stroke(); };
+  const tagAt = (p, text, fg, bg = "rgba(8,10,14,0.82)") => {
+    const A = P(p); if (!A) return;
+    cx.font = "600 10px ui-monospace, monospace";
+    const tw = cx.measureText(text).width;
+    cx.fillStyle = bg; cx.fillRect(A[0] + 5, A[1] - 13, tw + 8, 15);
+    cx.fillStyle = fg; cx.fillText(text, A[0] + 9, A[1] - 2);
+  };
+  const drawBox = (lo, hi, col, lw = 1.4, fillBase = null) => {
+    const x0 = lo[0], y0 = lo[1], z0 = lo[2], x1 = hi[0], y1 = hi[1], z1 = hi[2];
+    const pts = [[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];
+    if (fillBase) poly([pts[0], pts[1], pts[2], pts[3]], fillBase);
+    [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]].forEach(([u,v]) => line(pts[u], pts[v], col, lw));
+  };
+  const drawPolyCells = (cells, isActive) => {
+    const light = norm([-0.35, -0.28, 0.89]);
+    // Distinct subtle hues per convex sub-cell so complex multi-cell decomposition reads clearly in 3D!
+    const actHues = [[63, 225, 115], [52, 211, 153], [110, 231, 183], [34, 197, 94]];
+    const othHues = [[77, 208, 225], [56, 189, 248], [103, 232, 249], [45, 212, 191]];
+    const tris = [];
+    cells.forEach((cell, ci) => {
+      const V = cell.v || [], F = cell.f || [];
+      const base = isActive ? actHues[ci % actHues.length] : othHues[ci % othHues.length];
+      F.forEach(([ia, ib, ic]) => {
+        const a = V[ia], b = V[ib], c = V[ic];
+        if (!a || !b || !c) return;
+        const pa = P(a), pb = P(b), pc = P(c);
+        if (!pa || !pb || !pc) return;
+        const n = norm(cross(sub(b, a), sub(c, a)));
+        const shade = 0.48 + 0.52 * Math.abs(dot(n, light));
+        const zAvg = (pa[2] + pb[2] + pc[2]) / 3;
+        tris.push({ pa, pb, pc, zAvg, base, shade, alpha: isActive ? 0.22 : 0.12 });
+      });
+    });
+    tris.sort((x, y) => y.zAvg - x.zAvg);
+    tris.forEach(t => {
+      cx.beginPath(); cx.moveTo(t.pa[0], t.pa[1]); cx.lineTo(t.pb[0], t.pb[1]); cx.lineTo(t.pc[0], t.pc[1]); cx.closePath();
+      const r = Math.round(t.base[0] * t.shade), g = Math.round(t.base[1] * t.shade), b = Math.round(t.base[2] * t.shade);
+      cx.fillStyle = `rgba(${r},${g},${b},${t.alpha})`;
+      cx.fill();
+    });
+    // Crisp irregular polyhedral wireframe edges on top
+    cells.forEach((cell, ci) => {
+      const V = cell.v || [], E = cell.e || [];
+      const base = isActive ? actHues[ci % actHues.length] : othHues[ci % othHues.length];
+      const eCol = `rgba(${base[0]},${base[1]},${base[2]},${isActive ? 0.85 : 0.52})`;
+      const lw = isActive ? 1.35 : 0.9;
+      E.forEach(([u, v]) => { if (V[u] && V[v]) line(V[u], V[v], eCol, lw); });
+    });
+  };
+
+  // 1. Fitted Tilted 3D Tabletop Plane (or flat fallback grid)
+  const tc = pipeViz && pipeViz.table_coef;
+  const pz = (x, y) => tc ? (tc[0] * x + tc[1] * y + tc[2]) : (plan && plan.table_z != null ? plan.table_z : 0.0);
+  if (tc && layers.geom) {
+    poly([[-0.65,-0.40,pz(-0.65,-0.40)],[-0.12,-0.40,pz(-0.12,-0.40)],[-0.12,0.40,pz(-0.12,0.40)],[-0.65,0.40,pz(-0.65,0.40)]], "rgba(56,189,248,0.045)");
+  }
+  const gCol = (tc && layers.geom) ? "rgba(77,208,225,0.18)" : "#1a1d24";
+  for (let i = -7; i <= 2; i++) line([i * 0.1, -0.4, pz(i * 0.1, -0.4)], [i * 0.1, 0.4, pz(i * 0.1, 0.4)], gCol, 1);
+  for (let j = -4; j <= 4; j++) line([-0.7, j * 0.1, pz(-0.7, j * 0.1)], [0.2, j * 0.1, pz(0.2, j * 0.1)], gCol, 1);
+  if (tc && layers.geom) {
+    const nVec = norm([-tc[0], -tc[1], 1.0]);
+    const p0 = [-0.22, -0.34, pz(-0.22, -0.34)];
+    const p1 = add(p0, mul(nVec, 0.09));
+    line(p0, p1, "#38bdf8", 1.8); dotAt(p1, "#38bdf8", 3);
+    tagAt(p1, `n̂ plane (${(pipeViz.table_slope_deg || 0).toFixed(1)}°)`, "#7dd3fc");
+  }
+  // Robot base frame axes
+  line([0, 0, 0], [0.1, 0, 0], "#e5595f", 2); line([0, 0, 0], [0, 0.1, 0], "#3fb567", 2); line([0, 0, 0], [0, 0, 0.1], "#6a93e0", 2);
+
+  // 2. Live RGB-D Point Cloud
+  if (layers.cloud && cloud) {
+    for (let i = 0; i < cloud.n; i++) {
+      const A = P([cloud.xyz[3 * i], cloud.xyz[3 * i + 1], cloud.xyz[3 * i + 2]]); if (!A) continue;
+      cx.fillStyle = `rgb(${cloud.rgb[3 * i]},${cloud.rgb[3 * i + 1]},${cloud.rgb[3 * i + 2]})`;
+      const s = Math.max(1, 2.2 / A[2]); cx.fillRect(A[0], A[1], s, s);
+    }
+  }
+
+  // 3. Geometric Reasoning Layer: White Box + Rotated 3D OBBs + PCA Axes + Active Cloud + 3D Protrusion Peak
+  if (pipeViz && layers.geom) {
+    if (pipeViz.white_box && pipeViz.white_box.lo && pipeViz.white_box.hi) {
+      const wb = pipeViz.white_box;
+      drawBox(wb.lo, wb.hi, "rgba(226,232,240,0.45)", 1.3, "rgba(226,232,240,0.05)");
+      if (wb.drop_xy) {
+        const dp = [wb.drop_xy[0], wb.drop_xy[1], (wb.rim_z || 0.11) + 0.02];
+        line(add(dp, [-0.025, 0, 0]), add(dp, [0.025, 0, 0]), "#94a3b8", 1.2, [3, 3]);
+        line(add(dp, [0, -0.025, 0]), add(dp, [0, 0.025, 0]), "#94a3b8", 1.2, [3, 3]);
+        ringAt(dp, "rgba(148,163,184,0.7)", 6, 1.2);
+        tagAt(dp, "DROP BIN", "#cbd5e1");
+      }
+    }
+    const heldObj = pipeViz.holding || null;
+    (pipeViz.objects || []).forEach((o, idx) => {
+      // While the active object is carried in the gripper, hide its stale static tabletop copy
+      if (heldObj && o.active && o.label === heldObj.label) return;
+      const col = o.active ? "#3fe173" : "#4dd0e1";
+      const zTop = o.top_z != null ? o.top_z : (o.hi ? o.hi[2] : 0.04);
+      const ht = 0.5 * (o.w_thin_mm || 30) / 1000, hw = 0.5 * (o.w_wide_mm || 40) / 1000;
+      if (o.cells && o.cells.length) {
+        drawPolyCells(o.cells, !!o.active);
+      } else if (o.lo && o.hi) {
+        drawBox(o.lo, o.hi, col, o.active ? 1.8 : 1.1);
+      }
+      if (o.active && o.thin_xy && o.wide_xy && o.ctr_xy) {
+        if (o.pts) o.pts.forEach(pt => dotAt(pt, "rgba(63,225,115,0.75)", 1.7));
+        const c3 = [o.ctr_xy[0], o.ctr_xy[1], zTop + 0.004];
+        const tLen = Math.max(0.025, ht + 0.010);
+        const wLen = Math.max(0.032, hw + 0.010);
+        const tA = [c3[0] - tLen*o.thin_xy[0], c3[1] - tLen*o.thin_xy[1], c3[2]];
+        const tB = [c3[0] + tLen*o.thin_xy[0], c3[1] + tLen*o.thin_xy[1], c3[2]];
+        const wA = [c3[0] - wLen*o.wide_xy[0], c3[1] - wLen*o.wide_xy[1], c3[2]];
+        const wB = [c3[0] + wLen*o.wide_xy[0], c3[1] + wLen*o.wide_xy[1], c3[2]];
+        line(tA, tB, "#f472b6", 2.2); // magenta = narrow clamp axis (thin_xy)
+        line(wA, wB, "#38bdf8", 1.6); // sky blue = long axis (wide_xy)
+        dotAt(tA, "#f472b6", 2.8); dotAt(tB, "#f472b6", 2.8);
+        const maxW = pipeViz.max_rigid_width_mm || 61;
+        const okW = o.w_thin_mm <= maxW;
+        tagAt(tB, `thin ${Math.round(o.w_thin_mm)}mm ${okW ? "≤" : ">"}${Math.round(maxW)}`, okW ? "#f9a8d4" : "#fbbf24");
+        // Static 3D Protrusion Peak Beacon (no pulsing animation)
+        if (o.protrusion && o.protrusion.peak) {
+          const pk = o.protrusion.peak;
+          const pkBase = [pk[0], pk[1], o.local_tz || 0];
+          line(pkBase, pk, "#f59e0b", 1.8, [3, 2]);
+          dotAt(pk, "#fbbf24", 4.0);
+          ringAt(pk, "#f59e0b", 7.5, 1.5);
+          tagAt(add(pk, [0, 0, 0.012]), `3D peak +${o.protrusion.relief_mm}mm`, "#fde68a");
+        }
+      }
+      const lblPt = o.ctr_xy ? [o.ctr_xy[0], o.ctr_xy[1], zTop + 0.018] : [0.5*(o.lo[0]+o.hi[0]), 0.5*(o.lo[1]+o.hi[1]), zTop + 0.015];
+      tagAt(lblPt, `#${idx + 1} ${o.label} (${Math.round(o.w_thin_mm)}×${Math.round(o.w_wide_mm)}×${Math.round(o.height_mm)}mm)`, col);
+    });
+    // Live held object wireframe accent + HELD badge tracking live T_gripper
+    if (heldObj && heldObj.cells_local && heldObj.cells_local.length && tel && tel.T_gripper) {
+      const T = tel.T_gripper;
+      const xform = (v) => [
+        T[0][0]*v[0] + T[0][1]*v[1] + T[0][2]*v[2] + T[0][3],
+        T[1][0]*v[0] + T[1][1]*v[1] + T[1][2]*v[2] + T[1][3],
+        T[2][0]*v[0] + T[2][1]*v[1] + T[2][2]*v[2] + T[2][3],
+      ];
+      const worldCells = heldObj.cells_local.map(c => ({
+        v: (c.v || []).map(xform),
+        f: c.f || [],
+        e: c.e || [],
+      }));
+      drawPolyCells(worldCells, true);
+      const hc = heldObj.ctr_local ? xform(heldObj.ctr_local) : (tel.pinch || [T[0][3], T[1][3], T[2][3]]);
+      const wTxt = tel.gripper_mm != null ? ` · ${tel.gripper_mm.toFixed(1)}mm` : "";
+      tagAt(add(hc, [0, 0, 0.036]), `HELD · ${heldObj.label}${wTxt}`, "#4ade80", "rgba(6,24,14,0.88)");
+    }
+  }
+
+  // 4. 3D Grasp Candidates Layer: True-Scale 3D Parallel-Jaw Forks + Hover Highlight + Q Badges (clean static)
+  if (pipeViz && layers.grasps) {
+    const cands = pipeViz.candidates || [];
+    const order = cands.map((c, i) => ({ c, i })).sort((a, b) => (a.c.chosen ? 2 : a.c.ok ? 1 : 0) - (b.c.chosen ? 2 : b.c.ok ? 1 : 0));
+    order.forEach(({ c, i }) => {
+      if (!c.pg || !c.approach) return;
+      const isHov = (i === hoveredCandIdx);
+      const p = c.pg, a = norm(c.approach);
+      const col = isHov ? "#ffffff" : c.chosen ? "#ffd740" : c.ok ? "#3fb567" : "rgba(229,89,95,0.34)";
+      const padCol = isHov ? "#38bdf8" : c.chosen ? "#40dcff" : col;
+      const lw = isHov ? 3.2 : c.chosen ? 2.8 : c.ok ? 1.8 : 1.0;
+      const stemLen = (c.chosen || isHov) ? 0.072 : c.ok ? 0.052 : 0.038;
+      const stemTop = sub(p, mul(a, stemLen));
+      line(stemTop, sub(p, mul(a, 0.024)), col, lw);
+      if (c.closing) {
+        const y = norm(c.closing);
+        const half = 0.5 * (c.pre_open_m || 0.064);
+        const bL = add(sub(p, mul(a, 0.024)), mul(y, -half));
+        const bR = add(sub(p, mul(a, 0.024)), mul(y, half));
+        const tL = add(add(p, mul(a, 0.018)), mul(y, -half));
+        const tR = add(add(p, mul(a, 0.018)), mul(y, half));
+        line(bL, bR, col, lw);
+        line(bL, tL, padCol, lw + (c.chosen ? 0.4 : 0));
+        line(bR, tR, padCol, lw + (c.chosen ? 0.4 : 0));
+        if (c.chosen || isHov) {
+          line(add(p, mul(y, -half * 0.85)), add(p, mul(y, half * 0.85)), "rgba(64,220,255,0.55)", 1.2, [2, 2]);
+        }
+      } else {
+        line(stemTop, p, col, lw);
+      }
+      dotAt(p, col, (c.chosen || isHov) ? 4.2 : c.ok ? 3.0 : 1.8);
+      if (c.chosen || isHov) {
+        ringAt(p, col, 8.0, 1.6);
+        const qStr = c.q_pred != null ? ` Q=${c.q_pred >= 0 ? "+" : ""}${c.q_pred.toFixed(2)}` : "";
+        tagAt(stemTop, `${c.chosen ? "★ " : ""}${c.strategy}${qStr}`, col);
+      } else if (c.ok && c.q_pred != null) {
+        tagAt(stemTop, `Q=${c.q_pred >= 0 ? "+" : ""}${c.q_pred.toFixed(2)}`, "#86efac", "rgba(8,10,14,0.65)");
+      }
+    });
+  }
+
+  // 5. 4-Segment Planned 3D Trajectory Ribbon + Push-to-Singulate Arrow (clean static, zero animation)
+  if (pipeViz && layers.traj) {
+    const drawCurve = (pts, col, lw, dash = null) => {
+      if (!pts || pts.length < 2) return;
+      for (let i = 1; i < pts.length; i++) line(pts[i - 1], pts[i], col, lw, dash);
+      dotAt(pts[pts.length - 1], col, 3.2);
+    };
+    const tr = pipeViz.trajectory;
+    if (tr) {
+      drawCurve(tr.transit, "rgba(56,189,248,0.75)", 1.9, [5, 4]);
+      drawCurve(tr.descend, "#ffd740", 2.4, null);
+      drawCurve(tr.lift_drop, "rgba(63,225,115,0.82)", 2.1, null);
+    }
+    if (pipeViz.push && pipeViz.push.p_start && pipeViz.push.p_end) {
+      const ps = pipeViz.push.p_start, pe = pipeViz.push.p_end;
+      line(ps, pe, "#fb923c", 3.2);
+      dotAt(ps, "#fdba74", 3.8); dotAt(pe, "#f97316", 4.8);
+      ringAt(pe, "#fb923c", 8.0, 1.6);
+      tagAt(pe, `PUSH ${Math.round(pipeViz.push.stroke_mm || 70)}mm`, "#fed7aa");
+    }
+  }
+
+  if (plan && layers.cells) {
+    if (plan.obj_pts) plan.obj_pts.forEach(p => dotAt(p, "rgba(60,230,120,.7)", 1.6));
+    plan.cands.forEach((c, i) => { const p = c.pos, a = c.approach, col = i === plan.chosen ? "#ffd740" : c.ok ? "#3fb567" : "rgba(229,89,95,.55)";
+      line(sub(p, mul(a, 0.05)), p, col, c.ok ? 2.2 : 1.2); dotAt(p, col, c.ok ? 3.5 : 2); });
+  }
+  const tg = tel && tel.target;
+  if (tg && layers.target) {
+    const p = tg.pinch, a = tg.approach, y = tg.closing, col = tg.ok ? "#ffd740" : "#e5595f";
+    line(sub(p, mul(a, 0.10)), p, col, 2.5);
+    for (const s of [-1, 1]) { const fb = add(p, mul(y, s * 0.02)); line(sub(fb, mul(a, 0.04)), add(fb, mul(a, 0.018)), col, 3); }
+    dotAt(p, col, 5); dotAt(tg.centre, "#3fb567", 4);
+  }
+
+  // 6. Live Arm URDF 3D Mesh (fallback to stick skeleton only if URDF mesh hasn't loaded) + Frustum + Force
+  const drewUrdfArm = renderArmUrdf(B, F, W, H, dpr);
+  if (tel && tel.skeleton && layers.arm && !drewUrdfArm) {
+    const s = tel.skeleton;
+    for (let i = 1; i < s.length; i++) line(s[i - 1], s[i], "#d4d4d8", 4.2);
+    s.forEach(p => dotAt(p, "#f4f4f5", 3.6));
+    const last = s[s.length - 1];
+    tel.fingertips.forEach(t => line(last, t, "#a1a1aa", 3.2));
+    dotAt(tel.camera, "#60a5fa", 4.5);
+  }
+  if (tel && layers.frustum) {
+    // 3D Wrist Camera Viewing Frustum
+    if (tel.T_camera) {
+      const T = tel.T_camera;
+      const o = [T[0][3], T[1][3], T[2][3]];
+      const rx = [T[0][0], T[1][0], T[2][0]], ry = [T[0][1], T[1][1], T[2][1]], rz = [T[0][2], T[1][2], T[2][2]];
+      const dF = 0.22, hw = 0.145, hh = 0.082;
+      const ctr = add(o, mul(rz, dF));
+      const c1 = add(add(ctr, mul(rx, -hw)), mul(ry, -hh));
+      const c2 = add(add(ctr, mul(rx,  hw)), mul(ry, -hh));
+      const c3 = add(add(ctr, mul(rx,  hw)), mul(ry,  hh));
+      const c4 = add(add(ctr, mul(rx, -hw)), mul(ry,  hh));
+      poly([c1, c2, c3, c4], "rgba(96,165,250,0.06)", "rgba(96,165,250,0.42)", 1.1);
+      [c1, c2, c3, c4].forEach(c => line(o, c, "rgba(96,165,250,0.34)", 1.0));
+    }
+    // Live 3D Fingertip Force Arrow (scaled 12 mm/N)
+    if (tel.tip && tel.force_n) {
+      const fn = tel.force_n;
+      const fnorm = Math.hypot(fn[0], fn[1], fn[2]);
+      if (fnorm >= 0.6) {
+        const fLen = Math.min(0.18, fnorm * 0.014);
+        const fEnd = add(tel.tip, mul(norm(fn), fLen));
+        const fCol = fnorm > 7.5 ? "#ef4444" : fnorm > 3.0 ? "#f59e0b" : "#34d399";
+        line(tel.tip, fEnd, fCol, 3.0); dotAt(fEnd, fCol, 4.2);
+        tagAt(fEnd, `|F| ${fnorm.toFixed(1)}N`, fCol);
+      }
+    }
+  }
+  cx.fillStyle = "#6b7280"; cx.font = "10.5px ui-monospace, monospace";
+  cx.fillText(`yaw ${(view.yaw * 57.3).toFixed(0)}°  pitch ${(view.pitch * 57.3).toFixed(0)}°  dist ${view.dist.toFixed(2)} m`, 10, H - 8);
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+// Collapsible side panels (Perception left & Control right) with localStorage persistence + [ / ] shortcuts
+(function initCollapsiblePanels() {
+  const ws = $("workspace"), pL = $("panel-left"), pR = $("panel-right");
+  const bL = $("btn-toggle-left"), bR = $("btn-toggle-right");
+  if (!ws || !pL || !pR) return;
+  const apply = (side, collapsed) => {
+    const cls = side === "left" ? "hide-left" : "hide-right";
+    const el = side === "left" ? pL : pR;
+    ws.classList.toggle(cls, !!collapsed);
+    el.classList.toggle("collapsed", !!collapsed);
+    try { localStorage.setItem(`nero_ui_${cls}`, collapsed ? "1" : "0"); } catch (_) {}
+    setTimeout(() => window.dispatchEvent(new Event("resize")), 200);
+  };
+  try {
+    if (localStorage.getItem("nero_ui_hide-left") === "1") apply("left", true);
+    if (localStorage.getItem("nero_ui_hide-right") === "1") apply("right", true);
+  } catch (_) {}
+  bL.onclick = (e) => { e.stopPropagation(); apply("left", !pL.classList.contains("collapsed")); };
+  bR.onclick = (e) => { e.stopPropagation(); apply("right", !pR.classList.contains("collapsed")); };
+  pL.onclick = () => { if (pL.classList.contains("collapsed")) apply("left", false); };
+  pR.onclick = () => { if (pR.classList.contains("collapsed")) apply("right", false); };
+  window.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === "[") apply("left", !pL.classList.contains("collapsed"));
+    else if (e.key === "]") apply("right", !pR.classList.contains("collapsed"));
+  });
+})();
+</script>
+</body>
+</html>

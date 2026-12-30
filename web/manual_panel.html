@@ -1,0 +1,114 @@
+<div class="card" id="manual-panel">
+  <div class="row" style="justify-content:space-between;margin-bottom:8px">
+    <strong>关节手动调节</strong><button class="btn" id="manual-toggle">开启手动调节</button>
+  </div>
+  <div class="note">拖动设定目标角度 · 最高 6°/s · STOP 随时保持当前位置</div>
+  <div id="joint-sliders" style="margin:8px 0"></div>
+  <div class="row" style="flex-wrap:wrap">
+    <button class="btn" id="set-home">将当前位置设为 HOME</button>
+    <button class="btn" id="reset-home">Reset 到默认 HOME</button>
+    <button class="btn" id="power-down">HOME 后收拢并失能</button>
+  </div>
+  <div class="note" style="margin-top:6px">Reset 恢复最初的默认 HOME 并回位；调节中请先 STOP。</div>
+  <div class="note" id="saved-home" style="margin-top:6px;overflow-wrap:anywhere">正在读取 HOME…</div>
+  <div id="manual-message" role="status" aria-live="polite" style="color:var(--muted);margin-top:6px">未开启：滑条不会控制机械臂</div>
+</div>
+<style>
+  .joint-control {display:grid;grid-template-columns:27px 60px minmax(40px,1fr) 64px;gap:6px;align-items:center;min-height:34px}
+  .joint-control input {min-width:0;width:100%;margin:0;touch-action:pan-y}
+  .joint-control output,.joint-reading {font:11px var(--mono);text-align:right}
+  .joint-reading {color:var(--muted)}
+  .joint-control input:focus-visible {outline:2px solid var(--info);outline-offset:3px}
+  @media(max-width:1100px){.shell{height:auto;min-height:100%}.workspace{flex:none}.panel{min-height:300px}.panel .scroll{max-height:none}#scene{height:420px;flex:none}}
+</style>
+<script>
+(() => {
+  const el = id => document.getElementById(id);
+  let session = null, settings = null, pending = null, sending = false, desired = null, resetting = false;
+  const inputs = [], readings = [], outputs = [];
+  function message(text) { el('manual-message').textContent = text; }
+  async function request(path, body) {
+    const r = await fetch('/api/manual/' + path, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body || {})});
+    const out = await r.json();
+    if (!r.ok || !out.ok) throw new Error(out.error || '操作失败');
+    return out;
+  }
+  for(let i=0;i<7;i++) {
+    const row = document.createElement('div'); row.className = 'joint-control';
+    row.innerHTML = `<label for="joint-${i+1}">J${i+1}</label><span class="joint-reading">—</span><input id="joint-${i+1}" type="range" step="0.1" disabled aria-label="关节 ${i+1} 目标角度"><output for="joint-${i+1}">—</output>`;
+    el('joint-sliders').append(row);
+    const input = row.querySelector('input'); inputs.push(input);readings.push(row.querySelector('span'));outputs.push(row.querySelector('output'));
+    input.addEventListener('input', () => {
+      if(!session) return;
+      desired[i] = +input.value; outputs[i].textContent = (+input.value).toFixed(1)+'°';
+      pending = desired.slice();
+      message('正在跟随目标；左侧为实际角度，右侧为目标角度');
+    });
+  }
+  async function stop() {
+    const old = session; session = null; pending = null;
+    inputs.forEach(x=>x.disabled=true);
+    if(old) await request('stop',{token:old}).catch(e=>message(e.message));
+  }
+  el('manual-toggle').onclick = async () => {
+    try {
+      if(session) { await stop(); message('已请求停止，停稳后可设置 HOME'); }
+      else {
+        const out = await request('start'); session=out.token;
+        desired=settings.joints.slice(); inputs.forEach((x,i)=>{x.value=desired[i];x.disabled=false;});
+        message('手动调节已开启：拖动关节滑条');
+      }
+    } catch(e) { message(e.message); }
+  };
+  el('set-home').onclick = async () => {
+    try { const out=await request('set-home'); message('HOME 已保存：'+out.home.map(x=>x.toFixed(2)+'°').join(', ')); }
+    catch(e) { message(e.message); }
+  };
+  el('reset-home').onclick = async () => {
+    try { await request('reset-home'); resetting=true; message('默认 HOME 已恢复，正在回位；STOP 可中止'); }
+    catch(e) { message(e.message); }
+  };
+  el('power-down').onclick = async () => {
+    try { await request('power-down'); message('正在收拢到 REST，随后关闭电机使能；STOP 可中止运动'); }
+    catch(e) { message(e.message); }
+  };
+  el('stop').addEventListener('click',()=>{stop();message('已请求 STOP');});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden) stop();});
+  window.addEventListener('pagehide',()=>{
+    if(session) navigator.sendBeacon('/api/manual/stop',new Blob([JSON.stringify({token:session})],{type:'application/json'}));
+  });
+  setInterval(async()=>{
+    if(!session || sending) return;
+    sending=true;
+    const token=session, target=pending; pending=null;
+    try {
+      await request(target?'target':'heartbeat',target?{token,joints:target}:{token});
+    } catch(e) { session=null;pending=null;message(e.message); }
+    finally {sending=false;}
+  },150);
+  async function poll() {
+    try {
+      const r=await fetch('/api/manual/state',{cache:'no-store'}); if(!r.ok) throw new Error('手动控制连接中断');
+      const wasEnabled=settings?.enabled;
+      settings=await r.json();
+      if(resetting && !settings.busy) {resetting=false;message(settings.result==='done'?'默认 HOME 回位完成':(settings.result || '回位已停止'));}
+      if(session && !settings.active) {session=null;pending=null;message(settings.result || '已停止');}
+      inputs.forEach((x,i)=>{
+        x.min=settings.limits[i][0];x.max=settings.limits[i][1];x.disabled=!session;
+        readings[i].textContent=settings.joints[i].toFixed(1)+'°';
+        if(!session) {x.value=settings.joints[i];outputs[i].textContent=settings.joints[i].toFixed(1)+'°';}
+      });
+      el('manual-toggle').textContent=session?'停止手动调节':'开启手动调节';
+      el('manual-toggle').disabled=(!settings.enabled || settings.busy) && !session;
+      el('set-home').disabled=settings.active || settings.busy;
+      el('reset-home').disabled=settings.active || settings.busy;
+      el('power-down').disabled=!settings.enabled || settings.active || settings.busy;
+      el('saved-home').textContent='HOME: '+settings.home.map(x=>x.toFixed(1)+'°').join(', ');
+      if(!settings.enabled) message(settings.result || '关节未使能；点击 Back home 将重新使能并回到 HOME');
+      else if(wasEnabled===false && !session) message('机械臂已使能，可以开启手动调节');
+    } catch(e) {await stop();message(e.message);}
+    setTimeout(poll,200);
+  }
+  poll();
+})();
+</script>

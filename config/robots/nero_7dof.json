@@ -1,0 +1,35 @@
+{
+  "arm": {
+    "name": "agilex_nero_7dof",
+    "dof": 7,
+    "pinch_site": "pinch_site",
+    "ee_body": "gripper_base",
+    "home_deg": [0.0, -86.0, 0.0, 121.0, 0.0, 0.0, 70.0],
+    "joint_margin_deg": [3.0, 3.0, 3.0, 3.0, 5.0, 6.0, 6.0],
+    "forearm_roll_joint_idx": 4,
+    "workspace_x": [-0.56, -0.15],
+    "workspace_y": [-0.38, 0.38],
+    "near_base_x_m": -0.24,
+    "min_clearance_mm": 10.2,
+    "min_self_clearance_mm": 10.2,
+    "self_filter_pad_m": 0.070,
+    "torque_sign": 1.0,
+    "use_home_2d_finger_mask": true
+  },
+  "gripper": {
+    "name": "nero_parallel_70mm",
+    "max_open_m": 0.070,
+    "jaw_clearance_margin_m": 0.009,
+    "pinch_offset_m": 0.118,
+    "tip_offset_m": 0.136,
+    "closing_axis_in_ee": [0.0, 1.0, 0.0],
+    "approach_axis_in_ee": [0.0, 0.0, 1.0],
+    "default_effort_nm": 1.20,
+    "thin_contact_min_width_mm": 0.35,
+    "thin_contact_min_torque_nm": 0.26,
+    "empty_air_max_width_mm": 0.25,
+    "empty_air_max_torque_nm": 0.22
+  },
+  "model_xml": "assets/nero_gripper.urdf",
+  "handeye_json": "config/handeye_nero.json"
+}
