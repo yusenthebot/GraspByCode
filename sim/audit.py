@@ -23,6 +23,16 @@ def extremes(model, meta, z, name, where):
         r = model.flex_radius[list(meta["cloth"]).index(name)]
         return xyz.min(1) - r, xyz.max(1) + r
     j = meta["bodies"].index(name)
+    for child in meta["bodies"]:
+        if child.startswith(name + ":"):
+            # Report the union of the two moving envelopes, including at dwell.
+            lo, hi = extremes(model, meta, z, child, where)
+            own_lo, own_hi = rigid_bounds(model, z, name, where, j)
+            return np.minimum(own_lo, lo), np.maximum(own_hi, hi)
+    return rigid_bounds(model, z, name, where, j)
+
+
+def rigid_bounds(model, z, name, where, j):
     t = z["pos"][where, j]
     Q = rot(z["quat"][where, j])
     lower, upper = [], []
@@ -102,7 +112,10 @@ def analyze(m, r, z):
     scores = {}
     for name in items:
         margin = float(containment(m, r, z, name, dwell).min())
-        drift = stability(m, r, z, name, dwell)
+        drift = max(
+            stability(m, r, z, n, dwell)
+            for n in [name] + [b for b in r["bodies"] if b.startswith(name + ":")]
+        )
         scores[name] = {
             "inside": bool(margin >= -TOL),
             "clearance_mm": round(1000 * margin, 4),

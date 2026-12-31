@@ -72,7 +72,7 @@ def verify(directory: Path):
         if name in meta["cloth"]:
             sheets[mj.mj_name2id(m, mj.mjtObj.mjOBJ_FLEX, name)] = k
         else:
-            tags[np.flatnonzero(m.geom_bodyid == m.body(name).id)] = k
+            tags[np.flatnonzero(m.body_rootid[m.geom_bodyid] == m.body(name).id)] = k
     observed = np.full(len(z["actions"]), -1, int)
     for e in meta["events"]:
         observed[round(e["start"] / dt) : round(e["end"] / dt)] = lookup[e["name"]]
@@ -142,7 +142,11 @@ def verify(directory: Path):
         "max_actuator_torque_Nm": float(peaks[4]),
         "max_slider_force_N": float(peaks[5]),
     }
-    reference = json.loads(Path(__file__).with_name("reference.json").read_text())
+    root = Path(__file__).parent
+    path = root / (
+        "results/one.json" if recorded["scenario"] == "film" else "reference.json"
+    )
+    reference = json.loads(path.read_text())
     if (
         recorded["scenario"] == reference["scenario"]
         and meta["seed"] == reference["seed"]

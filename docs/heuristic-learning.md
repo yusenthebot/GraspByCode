@@ -3,7 +3,13 @@
 The [Heuristic Learning definition](https://trinkle23897.github.io/beating-neural-nets/) treats a policy edit in response to feedback as the learning step.
 This distinction matters when the deployed program also updates numeric parameters.
 
-## From hardware rules to a compact simulation policy
+## One score for both fingers
+
+A grasp that maximized contact counts chose the blade of a pair of scissors.
+After testing 20 formulas on 48 starts each, I paired each finger’s own distance and support and minimized the larger cost.
+[See the measurements and the 24-byte score](../sim/ONE.md).
+
+## From hardware rules to the original 14 KB simulation policy
 
 The original hardware pipeline grew from 67,877 to 445,303 bytes of Python during development.
 The difference was 377,426 bytes, or 8,008 additional lines including comments and whitespace.
@@ -15,7 +21,7 @@ I let the policy choose different grasps and paths from the hardware implementat
 
 For example, long objects could catch on a pile during release.
 An early rule changed the release after four deliveries, even when the bin was nearly empty.
-The current policy [counts cells with high depth returns inside the bin](../sim/readable.py#L652).
+The 14 KB policy [counts cells with high depth returns inside the bin](../sim/readable.py#L652).
 It waits for [evidence from at least two scans](../sim/readable.py#L485) before adjusting the release of a long or tilted object.
 The policy also [checks for displacement](../sim/readable.py#L307) before it closes on a target.
 Run the [impact scene](../sim/README.md#change-the-scene) to see an incoming nut knock a target away.

@@ -1,41 +1,54 @@
 # GraspByCode
 
-I started with a real AgileX NERO and ended up adding **377 KB of grasping rules**.
-I used [Heuristic Learning](docs/heuristic-learning.md) to rethink those rules for MuJoCo.
-The new simulation policy fits in **14 KB of Python**.
+My first experiment on a real AgileX NERO added [377 KB of grasping rules](docs/heuristic-learning.md).
+In MuJoCo, I used Heuristic Learning to find a **24-byte score** that ranks grasps across shapes.
 
-| Mode | Start here | What runs |
-| --- | --- | --- |
-| [Simulation](sim/README.md) | [14 KB policy](sim/policy.py) · [Readable source](sim/readable.py) | Noisy wrist depth, geometry, joint control and contact dynamics in MuJoCo |
-| [Real robot](docs/hardware.md) | [Original pipeline](pipeline/) · [Hardware demo](https://x.com/YusenTheBot/status/2125513194894750028) | Wrist RGB-D, grasp rules, collision checks and online pose ranking on NERO |
+```python
+s=lambda n,r:min(r*r/~n)
+```
 
-<p align="center">
-  <a href="https://github.com/yusenthebot/GraspByCode/raw/refs/heads/main/docs/demo/one-take.mp4"><img src="docs/demo/one-take.webp" width="544" alt="One continuous simulation run. Three objects land on a table while NERO picks and places all eight, including a flexible tissue."></a>
-</p>
+**The farther a finger is from the center, the more support it needs.**
+For each finger, `n` counts nearby depth points and `r` measures distance to the height-weighted center.
+Score each side separately and pick the feasible grasp with the lowest worst-side cost.
 
-**8/8 on the first try in this simulation.**
-Five objects start on the table and three more fly in while the arm is picking.
+[![One continuous MuJoCo run alongside the search that moved the grip from the scissor blade to the handle and produced a 24-byte score.](docs/demo/one-score.webp)](https://github.com/yusenthebot/GraspByCode/raw/refs/heads/main/docs/demo/one-score.mp4)
 
-[Full MP4](https://github.com/yusenthebot/GraspByCode/raw/refs/heads/main/docs/demo/one-take.mp4) · 78.64 seconds · Fixed camera · Original speed · No cuts
+[Watch the 35-second demo](https://github.com/yusenthebot/GraspByCode/raw/refs/heads/main/docs/demo/one-score.mp4) · 1080p · 4× speed · One continuous run
 
-## Run the simulation
+**15/15 on the first try** in the demo, with three objects on the table and twelve dropped in during the run.
+That scene helped select the rule.
+On [120 separate simulation trials](sim/results/fresh.csv) with new shapes and poses, the same controller succeeded **117 times on the first try** and 118 times including retries.
 
-From the repository root with [uv](https://docs.astral.sh/uv/) and Python 3.12, run the commands for the mode you want.
-Both modes can coexist in one checkout.
+The score is part of a [992-byte grasp search](sim/one_kernel.py) inside an [8,717-byte controller](sim/one.py).
+[Read the Python](sim/one_readable.py#L317) · [See how the rule evolved](sim/ONE.md) · [Compare all 20 formulas](sim/results/search.csv)
+
+## Run the demo
+
+From the repo root, use Python 3.12 with [uv](https://docs.astral.sh/uv/) and a working OpenGL context.
+No robot or hardware SDK is required.
 
 ```sh
 uv venv --python 3.12 .venv-sim
 uv pip install --python .venv-sim/bin/python -r sim/requirements.txt
-.venv-sim/bin/python -m sim
+.venv-sim/bin/python -m sim.trials sim.one sim-runs/one film --record
+.venv-sim/bin/python -m sim.verify sim-runs/one/film
 ```
 
-The default scene is the dynamic eight-object trial above.
-The command runs physics offscreen and prints a path to the results in `sim-runs/`.
-It needs working OpenGL and uses the included meshes.
-Add `--video` to record your run with FFmpeg, or `--scene impact` to try a moving target.
-See [scenes, scoring and verification](sim/README.md).
+The trial records the physics and wrist observations.
+The verification step independently integrates the motor commands and launch forces.
+Use a new output directory for each run.
+The demo uses Blender for the final picture.
+[Run the 120 tests or inspect the physics](sim/ONE.md#reproduce-the-runs).
 
-## Try the original robot pipeline offline
+## Other modes
+
+| Mode | Entry point | Demo |
+| --- | --- | --- |
+| [Original 14 KB simulation](sim/README.md) | `.venv-sim/bin/python -m sim` | [8/8 with a flexible tissue](https://github.com/yusenthebot/GraspByCode/raw/refs/heads/main/docs/demo/one-take.mp4) |
+| [Real NERO](docs/hardware.md) | [RGB-D pipeline](pipeline/) and [offline example](scripts/offline_demo.py) | [Original hardware run](https://x.com/YusenTheBot/status/2125513194894750028) |
+
+The 24-byte score has only been tested in simulation.
+For the original hardware pipeline, use a separate environment and check the [calibration notes](docs/hardware.md).
 
 ```sh
 uv venv --python 3.12 .venv-arm
@@ -43,22 +56,7 @@ uv pip install --python .venv-arm/bin/python -r requirements.txt
 .venv-arm/bin/python -m scripts.offline_demo
 ```
 
-This example plans a grasp on a synthetic card, injects a failure and reloads the updated score.
-It uses temporary state and never opens a device.
-For a physical NERO, read the [hardware setup and calibration notes](docs/hardware.md) before using the live console.
-
 [![Hardware pipeline showing heuristic edits between trials and online pose scoring after each grasp](docs/figures/graspbycode-flow.png)](docs/figures/graspbycode-flow.svg)
-
-## What changed
-
-The hardware pipeline grew by 377,426 bytes during the original experiment.
-For simulation I rewrote the rules around geometry and contact feedback from trials, then shortened the Python source.
-The [27,749-byte readable version](sim/readable.py) builds into [14,098 bytes](sim/policy.py), including perception, grasp planning, inverse kinematics and motion control.
-The count excludes MuJoCo, numerical libraries, assets, evaluation and rendering.
-
-The compact policy has its own interface and has only been tested in simulation.
-The original hardware stack and its calibration paths are unchanged.
-[How the rules evolved](docs/heuristic-learning.md) · [What the demo measures](sim/README.md#what-counts-as-a-first-try)
 
 ## License
 

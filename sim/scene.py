@@ -422,6 +422,14 @@ def tissue(world, obj):
         ],
         axis=2,
     ).reshape(-1, 3)
+    if obj.name == "Ribbon":
+        # A narrow corrugated strip. Each node has three free translations.
+        nx, ny = 5, 12
+        x, y = np.meshgrid(np.linspace(-1, 1, nx), np.linspace(-1, 1, ny))
+        z = obj.height * (0.47 * np.cos(3.7 * np.pi * y + 0.56 * x) + 0.18 * x * y)
+        points = np.stack(
+            [16 * x + 2 * np.sin(6 * y), 54 * y, z - z.min() + 4], axis=2
+        ).reshape(-1, 3)
     points = points @ Rotation.from_euler("z", obj.yaw, degrees=True).as_matrix().T + [
         obj.x,
         obj.y,
@@ -471,7 +479,7 @@ def tissue(world, obj):
 
 def objects(root, obj):
     world = root.find("worldbody")
-    if obj.name in ("Tissue", "Scrap"):
+    if obj.name in ("Tissue", "Scrap", "Ribbon"):
         tissue(world, obj)
         return
     z = obj.z or (obj.height * obj.scale / 2 + 1 if not obj.release else 350)
@@ -497,7 +505,11 @@ def objects(root, obj):
             **kw,
         )
 
-    if obj.name in ("Cap", "Lid"):
+    if obj.name in ("Scissors", "Knife"):
+        from .tools import assemble
+
+        assemble(b, obj)
+    elif obj.name in ("Cap", "Lid"):
         h = obj.height * 0.5
         r = 17 if obj.name == "Cap" else 22.5
         col = SNOW if obj.name == "Cap" else MINT
@@ -746,7 +758,10 @@ def objects(root, obj):
             )
             geom.set("friction", f"{obj.friction} .002 .00077")
     else:
-        raise ValueError(obj.name)
+        from .shapes import geometry
+
+        for kind, pos, size, yaw, accent in geometry(obj.name):
+            g(kind, pos, size, SILVER if accent else obj.tint, (0, 0, yaw))
 
 
 def compile_model(parts):
@@ -757,12 +772,13 @@ def compile_model(parts):
     m = mj.MjModel.from_xml_string(ET.tostring(root, encoding="unicode"))
     # Preserve the geometry-derived COM and principal axes when assigning mass.
     for obj in parts:
-        if obj.name in ("Tissue", "Scrap"):
+        if obj.name in ("Tissue", "Scrap", "Ribbon"):
             continue
         b = m.body(obj.name).id
-        ratio = obj.grams * 0.001 / m.body_mass[b]
-        m.body_mass[b] *= ratio
-        m.body_inertia[b] *= ratio
+        members = np.where(m.body_rootid == b)[0]
+        ratio = obj.grams * 0.001 / m.body_mass[members].sum()
+        m.body_mass[members] *= ratio
+        m.body_inertia[members] *= ratio
     d = mj.MjData(m)
     mj.mj_setConst(m, d)
     d.qpos[:9] = d.ctrl[:9] = [*HOME, 0.035, -0.035]

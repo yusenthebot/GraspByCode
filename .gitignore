@@ -68,5 +68,6 @@ id_ed25519*
 .venv-arm/
 sim-runs/
 
-# Only this reviewed simulation movie belongs in the public docs.
+# Only reviewed simulation movies belong in the public docs.
 !docs/demo/one-take.mp4
+!docs/demo/one-score.mp4

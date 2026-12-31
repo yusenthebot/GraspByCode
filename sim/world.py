@@ -70,6 +70,12 @@ class World:
         self.rigid = [
             o.name for o in parts if mj.mj_name2id(m, mj.mjtObj.mjOBJ_BODY, o.name) >= 0
         ]
+        # Record every moving leaf. Object ownership is available only to the auditor.
+        self.rigid += [
+            m.body(j).name
+            for j in range(1, m.nbody)
+            if m.body_rootid[j] != j and m.body(m.body_rootid[j]).name in self.names
+        ]
         self.bids = np.array([m.body(name).id for name in self.robot + self.rigid])
         self.cloth = {}
         for j in range(m.nflex):
@@ -80,7 +86,7 @@ class World:
         self.ids = np.zeros(m.ngeom + 1, dtype=int)
         for s in self.rigid:
             self.ids[np.flatnonzero(m.geom_bodyid == m.body(s).id)] = (
-                self.names.index(s) + 1
+                self.names.index(m.body(m.body_rootid[m.body(s).id]).name) + 1
             )
         self.flex_ids = np.array(
             [self.names.index(name) + 1 for name in self.cloth] + [0]
@@ -234,6 +240,8 @@ class World:
                         if b >= 0
                         else mj.mj_id2name(m, mj.mjtObj.mjOBJ_FLEX, max(c.flex))
                     )
+                    if b >= 0 and self.ids[b]:
+                        hit = self.names[self.ids[b] - 1]
                     if hit == "world":
                         hit = m.geom(b).name or hit
                     self.pairs.add((link, hit))
