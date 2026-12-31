@@ -1,6 +1,6 @@
 # How a pair of scissors changed the grasp score
 
-[Watch the experiment](https://github.com/yusenthebot/GraspByCode/raw/refs/heads/main/docs/demo/one-score.mp4) · [Readable controller](one_readable.py) · [Compact controller](one.py) · [Standalone search](one_kernel.py)
+[Next experiment with grip depth](GOLF.md) · [Watch the experiment](https://github.com/yusenthebot/GraspByCode/raw/refs/heads/main/docs/demo/one-score.mp4) · [Readable controller](one_readable.py) · [Compact controller](one.py) · [Standalone search](one_kernel.py)
 
 I first tried maximizing the smaller of the two contact counts.
 The robot could lift the scissors, but it sometimes held them by the blade.

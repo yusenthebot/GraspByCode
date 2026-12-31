@@ -1,0 +1,48 @@
+{
+  "scenario": "film",
+  "seed": 29,
+  "mujoco": "4.2.0",
+  "numpy": "2.6.0",
+  "source_sha256": "785875fd445ead5725a298a8019e01848a1d44f213b6b3022f0b39ec6cf758d3",
+  "source_bytes": 7940,
+  "first": 15,
+  "inside": 15,
+  "total": 15,
+  "closures": 15,
+  "replans": 0,
+  "seconds": 140.8,
+  "two_pad_samples": 40968,
+  "all_samples": 40968,
+  "states_sha256": "ca9d52a5bc3357a56c4dd9398296cfc21430660c65ce86ec9f90afce5b063bc5",
+  "kernel_sha256": "38b6b33d4b99567cf194a5c8a5877918968a7c1f8424d7c29f2e9e3bbd55d64b",
+  "video_sha256": "0cab478d913cdbea7e8b008f9662be2d39a2fdd14d9949190e96e6e2bbbdb971",
+  "video_seconds": 35.22,
+  "launch_pulses": 12,
+  "steps": 140800,
+  "max_abs_error": {
+    "q": 0.0,
+    "v": 0.0,
+    "force": 0.0,
+    "pos": 0.0,
+    "quat": 0.0,
+    "flex": 0.0,
+    "ctrl": 0.0,
+    "pad_loads": 0.0
+  },
+  "kernel_bytes": 824,
+  "cost_expression": "-min((r*r+j*j)/~n)/d",
+  "on_screen_sha256": "8d0f8607dc3e098e2dbf8f30cd1f79b21412dedee53d190b967031d270db3f64",
+  "transfer": {
+    "first": 205,
+    "carried": 207,
+    "inside": 208,
+    "scenes": 166,
+    "total": 208
+  },
+  "heights": {
+    "first": 213,
+    "carried": 213,
+    "inside": 215,
+    "total": 216
+  }
+}

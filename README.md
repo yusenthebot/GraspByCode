@@ -1,26 +1,26 @@
 # GraspByCode
 
 My first experiment on a real AgileX NERO added [377 KB of grasping rules](docs/heuristic-learning.md).
-In MuJoCo, I used Heuristic Learning to find a **24-byte score** that ranks grasps across shapes.
+In MuJoCo, I used Heuristic Learning to find a **20-byte grasp cost** that works across shapes.
 
 ```python
-s=lambda n,r:min(r*r/~n)
+-min((r*r+j*j)/~n)/d
 ```
 
-**The farther a finger is from the center, the more support it needs.**
-For each finger, `n` counts nearby depth points and `r` measures distance to the height-weighted center.
-Score each side separately and pick the feasible grasp with the lowest worst-side cost.
+**Score the weaker side of the grip, then reward depth.**
+A pinch near the center can still miss if the fingers can barely reach past the top.
+The [824 B grasp kernel](sim/golf_kernel.py) searches a wrist depth scan for better contact pairs.
+The [7.94 KB policy](sim/golf.py) includes that search and controls the arm through release.
 
-[![One continuous MuJoCo run alongside the search that moved the grip from the scissor blade to the handle and produced a 24-byte score.](docs/demo/one-score.webp)](https://github.com/yusenthebot/GraspByCode/raw/refs/heads/main/docs/demo/one-score.mp4)
+[![The simulated NERO picking 15 objects in one take alongside the Python search and a comparison of two grips on an impeller.](docs/demo/grasp-cost.webp)](https://github.com/yusenthebot/GraspByCode/raw/refs/heads/main/docs/demo/grasp-cost.mp4)
 
-[Watch the 35-second demo](https://github.com/yusenthebot/GraspByCode/raw/refs/heads/main/docs/demo/one-score.mp4) · 1080p · 4× speed · One continuous run
+[Watch the 35-second demo](https://github.com/yusenthebot/GraspByCode/raw/refs/heads/main/docs/demo/grasp-cost.mp4) · [Opening code](sim/on_screen.py) · [Readable policy](sim/golf_readable.py#L327) · [How the rule evolved](sim/GOLF.md)
 
-**15/15 on the first try** in the demo, with three objects on the table and twelve dropped in during the run.
-That scene helped select the rule.
-On [120 separate simulation trials](sim/results/fresh.csv) with new shapes and poses, the same controller succeeded **117 times on the first try** and 118 times including retries.
-
-The score is part of a [992-byte grasp search](sim/one_kernel.py) inside an [8,717-byte controller](sim/one.py).
-[Read the Python](sim/one_readable.py#L317) · [See how the rule evolved](sim/ONE.md) · [Compare all 20 formulas](sim/results/search.csv)
+**15/15 first try** in one continuous simulation at 4× speed, with three objects on the table and twelve dropped in.
+I used that scene to select the rule.
+On [166 separate scenes](sim/GOLF.md#paired-tests), the new policy and its predecessor both placed **205/208 objects on the first try**.
+In a separate height test, the new policy scored **213/216**, down from **215/216**.
+These results are simulation only.
 
 ## Run the demo
 
@@ -30,24 +30,23 @@ No robot or hardware SDK is required.
 ```sh
 uv venv --python 3.12 .venv-sim
 uv pip install --python .venv-sim/bin/python -r sim/requirements.txt
-.venv-sim/bin/python -m sim.trials sim.one sim-runs/one film --record
-.venv-sim/bin/python -m sim.verify sim-runs/one/film
+.venv-sim/bin/python -m sim.trials sim.golf sim-runs/golf film --record
+.venv-sim/bin/python -m sim.verify sim-runs/golf/film
 ```
 
-The trial records the physics and wrist observations.
-The verification step independently integrates the motor commands and launch forces.
-Use a new output directory for each run.
-The demo uses Blender for the final picture.
-[Run the 120 tests or inspect the physics](sim/ONE.md#reproduce-the-runs).
+The trial records physics and wrist observations in a fresh output directory.
+The verifier independently integrates the motor commands and launch forces.
+The video uses a separate Blender render.
+[Run the paired tests and rebuild both Python files](sim/GOLF.md#reproduce-the-experiment).
 
 ## Other modes
 
 | Mode | Entry point | Demo |
 | --- | --- | --- |
+| [Previous 24-byte score](sim/ONE.md) | `.venv-sim/bin/python -m sim.trials sim.one sim-runs/one film --record` | [Scissors experiment](https://github.com/yusenthebot/GraspByCode/raw/refs/heads/main/docs/demo/one-score.mp4) |
 | [Original 14 KB simulation](sim/README.md) | `.venv-sim/bin/python -m sim` | [8/8 with a flexible tissue](https://github.com/yusenthebot/GraspByCode/raw/refs/heads/main/docs/demo/one-take.mp4) |
 | [Real NERO](docs/hardware.md) | [RGB-D pipeline](pipeline/) and [offline example](scripts/offline_demo.py) | [Original hardware run](https://x.com/YusenTheBot/status/2125513194894750028) |
 
-The 24-byte score has only been tested in simulation.
 For the original hardware pipeline, use a separate environment and check the [calibration notes](docs/hardware.md).
 
 ```sh

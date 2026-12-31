@@ -1,6 +1,6 @@
 # Original eight-object simulation
 
-[15-object HL experiment](ONE.md) · [All modes](../README.md) · [8-object video](https://github.com/yusenthebot/GraspByCode/raw/refs/heads/main/docs/demo/one-take.mp4) · [Readable policy](readable.py) · [Compact policy](policy.py)
+[Latest 20-byte cost](GOLF.md) · [Earlier 24-byte score](ONE.md) · [All modes](../README.md) · [8-object video](https://github.com/yusenthebot/GraspByCode/raw/refs/heads/main/docs/demo/one-take.mp4) · [Readable policy](readable.py) · [Compact policy](policy.py)
 
 Run the 14 KB policy against a simulated NERO with two linked fingers and a wrist depth camera.
 This package only shares the [robot description and meshes](../assets/) with the hardware stack.

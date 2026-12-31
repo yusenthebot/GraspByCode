@@ -93,6 +93,7 @@ def execute(task):
                 "trials.py",
                 "tools.py",
                 "fresh.py",
+                "generalization.py",
             )
         },
     )

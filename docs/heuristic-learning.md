@@ -3,6 +3,14 @@
 The [Heuristic Learning definition](https://trinkle23897.github.io/beating-neural-nets/) treats a policy edit in response to feedback as the learning step.
 This distinction matters when the deployed program also updates numeric parameters.
 
+## How deep can the fingers go?
+
+On an impeller the fingers could reach only 6.1 mm down at the preferred contact pair.
+They closed on air.
+A different pair allowed 16.2 mm of travel and lifted the same object.
+I added a depth term and tested six ways to weight it.
+[See the 20-byte cost, the search and the paired results](../sim/GOLF.md).
+
 ## One score for both fingers
 
 A grasp that maximized contact counts chose the blade of a pair of scissors.

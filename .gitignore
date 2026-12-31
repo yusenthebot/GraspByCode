@@ -71,3 +71,4 @@ sim-runs/
 # Only reviewed simulation movies belong in the public docs.
 !docs/demo/one-take.mp4
 !docs/demo/one-score.mp4
+!docs/demo/grasp-cost.mp4

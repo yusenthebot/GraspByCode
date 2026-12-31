@@ -53,7 +53,10 @@ UNSEEN = {f"{k}{i:02d}": (10 + i % 6, 20 + i) for k in LAST_FAMILIES for i in ra
 
 
 def geometry(name):
-    from . import fresh
+    from . import fresh, generalization
+
+    if name.startswith(generalization.FAMILIES + generalization.HEIGHT_FAMILIES):
+        return generalization.geometry(name)
 
     if name.startswith(fresh.FAMILIES):
         return fresh.geometry(name)

@@ -143,10 +143,12 @@ def verify(directory: Path):
         "max_slider_force_N": float(peaks[5]),
     }
     root = Path(__file__).parent
-    path = root / (
-        "results/one.json" if recorded["scenario"] == "film" else "reference.json"
-    )
-    reference = json.loads(path.read_text())
+    if recorded["scenario"] == "film":
+        reference = json.loads((root / "results/one.json").read_text())
+        if recorded["source_sha256"] != reference["source_sha256"]:
+            reference = json.loads((root / "results/golf.json").read_text())
+    else:
+        reference = json.loads((root / "reference.json").read_text())
     if (
         recorded["scenario"] == reference["scenario"]
         and meta["seed"] == reference["seed"]

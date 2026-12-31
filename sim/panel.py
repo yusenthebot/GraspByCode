@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from . import fresh
+from . import fresh, generalization
 from .cases import layout, sample
 from .scene import AMBER, AQUA, BLUE, INK, RED, SNOW, Part
 from .shapes import DEV, NOVEL, RESERVE
@@ -30,6 +30,8 @@ def randomized(name, x, y, rng):
 
 
 def scene(key):
+    if key.partition("-")[0] in generalization.PANELS:
+        return generalization.case(key)
     if key.startswith("fresh-"):
         return fresh.case(int(key[6:]))
     if key.startswith("unseen-"):
@@ -233,6 +235,7 @@ def pile(i):
 
 
 PANELS = {
+    **generalization.PANELS,
     "fresh": fresh.COUNT,
     "unseen": 40,
     "aperture": 64,
